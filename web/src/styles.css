@@ -222,3 +222,16 @@ a.button.ghost { background: transparent; color: var(--accent); }
 .cell.today .num { background: var(--accent); color: var(--accent-fg); border-radius: 999px; padding: 0 .4rem; }
 .mini-cal .day.today { box-shadow: inset 0 0 0 1px var(--fg); text-decoration: none; }
 @media (max-width: 560px) { .brand .word { display: none; } .top { gap: .75rem; } .top nav { min-width: 0; } }
+
+/* Bulk selection (CalendarPage): picked chores, the drag box, the bar. */
+.selecting .occ { cursor: pointer; }
+.selecting { user-select: none; }
+.occ.sel { outline: 2px solid var(--accent); outline-offset: 1px; background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+.marquee { position: fixed; z-index: 40; pointer-events: none; border: 1px dashed var(--accent);
+           background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.bulkbar { position: sticky; bottom: .75rem; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
+           margin-top: 1rem; padding: .6rem .8rem; border: 1px solid var(--accent); border-radius: var(--radius);
+           background: var(--card); box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.bulkbar .hint { flex: 1 1 auto; }
+.bulkbar .undo-note input { width: 12rem; margin-left: .35rem; }
+.bulkbar .bulkmsg { flex: 1 0 100%; margin: 0; font-size: .9rem; }

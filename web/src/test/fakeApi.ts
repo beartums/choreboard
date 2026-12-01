@@ -131,6 +131,15 @@ export function fakeApi(init: Partial<FakeState> = {}): FakeState {
       if (occ[2] === "skip") Object.assign(e, { skipped: true, override_id: next++, source: "override", reason: body.reason });
       return json(200, e);
     }
+    const un = p.match(/^\/api\/outcomes\/(\d+)\/undo$/);
+    if (un && method === "POST") {
+      const e = s.entries.find((x) => x.outcome?.id === Number(un[1]));
+      if (!e) return json(404, { error: "no such outcome" });
+      if (!body.note) return json(400, { error: "an undo needs a note saying why" });
+      const o = e.outcome!;
+      e.outcome = null;
+      return json(200, o);
+    }
     const rq = p.match(/^\/api\/swap-requests\/(\d+)$/);
     if (rq && method === "GET") {
       const r = s.requests?.find((x) => x.id === Number(rq[1]));
