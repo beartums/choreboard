@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, timeWindow, type Chore, type Entry, type Person } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
@@ -38,13 +38,15 @@ export function CalendarPage({ me }: { me: Person }) {
   const [points, setPoints] = useState<Record<number, number>>({});
   const [open, setOpen] = useState<Entry | null>(null);
   const [error, setError] = useState<unknown>(null);
-  // Bulk: Select (or a drag on the calendar) picks chores; the bar acts on them all.
+  // Bulk mode: click picks a chore, Ctrl/Cmd-click adds or drops one, Shift-
+  // click picks everything between the last one picked and this one. The
+  // picks are kept as entries (not ids) so they survive a change of view or
+  // period; they are cleared only when an action has been applied.
   const [selecting, setSelecting] = useState(false);
-  const [sel, setSel] = useState<Set<string>>(new Set());
-  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+  const [sel, setSel] = useState<Map<string, Entry>>(new Map());
+  const [anchorId, setAnchorId] = useState<string | null>(null);
   const [bulkMsg, setBulkMsg] = useState<string>("");
   const [busy, setBusy] = useState(false);
-  const bodyRef = useRef<HTMLDivElement>(null);
 
   const setView = (v: View) => {
     setViewState(v);
@@ -56,6 +58,13 @@ export function CalendarPage({ me }: { me: Person }) {
     try {
       const [e, c, p] = await Promise.all([api.calendar(from, to, mine ? me.id : undefined), api.chores(), api.people()]);
       setEntries(e); setChores(c); setPeople(p);
+      // Picks shown again get their latest state (an outcome recorded meanwhile).
+      setSel((prev) => {
+        if (!prev.size) return prev;
+        const next = new Map(prev);
+        for (const x of e) if (next.has(x.id)) next.set(x.id, x);
+        return next;
+      });
       const balances = await Promise.all(p.map((x) => api.points(x.id).then((r) => [x.id, r.balance] as const)));
       setPoints(Object.fromEntries(balances));
       setError(null);
@@ -77,51 +86,38 @@ export function CalendarPage({ me }: { me: Person }) {
     return m;
   }, [entries]);
 
-  const toggle = (id: string) => setSel((prev) => {
-    const next = new Set(prev);
-    if (next.has(id)) next.delete(id); else next.add(id);
-    return next;
-  });
+  /** A click in bulk mode. Plain: just this one. Ctrl/Cmd: add or drop this
+   *  one. Shift: everything from the last one picked to this one, in the
+   *  order shown (by day, then as listed). */
+  const pick = (e: Entry, how: { shift: boolean; add: boolean }) => {
+    const shown = days.flatMap((d) => byDay.get(d) ?? []);
+    setSel((prev) => {
+      if (how.shift && anchorId) {
+        const a = shown.findIndex((x) => x.id === anchorId), b = shown.findIndex((x) => x.id === e.id);
+        if (a >= 0 && b >= 0) {
+          const next = new Map(prev);
+          for (const x of shown.slice(Math.min(a, b), Math.max(a, b) + 1)) next.set(x.id, x);
+          return next;
+        }
+      }
+      if (how.add || how.shift) {
+        const next = new Map(prev);
+        if (next.has(e.id)) next.delete(e.id); else next.set(e.id, e);
+        return next;
+      }
+      return new Map([[e.id, e]]);
+    });
+    if (!how.shift) setAnchorId(e.id);
+  };
   const ctx: ItemCtx = {
     chore: (id) => chores.find((c) => c.id === id),
     person: (id) => people.find((p) => p.id === id),
-    open: (e) => (selecting ? toggle(e.id) : setOpen(e)),
+    open: (e, ev) => (selecting ? pick(e, { shift: !!ev?.shiftKey, add: !!(ev?.ctrlKey || ev?.metaKey) }) : setOpen(e)),
     selected: (id) => sel.has(id),
   };
 
-  // A drag on the calendar draws a box; every chore it touches is selected
-  // (Shift or Cmd/Ctrl adds to what is already selected). It starts off a
-  // chore, so clicks still open chores; under 5px it is a click, not a box.
-  const onPointerDown = (ev: React.PointerEvent) => {
-    if (ev.button !== 0 || (ev.target as HTMLElement).closest("button, a, input, select, textarea")) return;
-    const sx = ev.clientX, sy = ev.clientY, add = ev.shiftKey || ev.metaKey || ev.ctrlKey;
-    let moved = false;
-    const move = (e: PointerEvent) => {
-      const w = e.clientX - sx, h = e.clientY - sy;
-      if (!moved && Math.abs(w) < 5 && Math.abs(h) < 5) return;
-      moved = true;
-      setBox({ x: Math.min(sx, e.clientX), y: Math.min(sy, e.clientY), w: Math.abs(w), h: Math.abs(h) });
-    };
-    const up = (e: PointerEvent) => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", up);
-      setBox(null);
-      if (!moved) return;
-      const r = { l: Math.min(sx, e.clientX), t: Math.min(sy, e.clientY), r: Math.max(sx, e.clientX), b: Math.max(sy, e.clientY) };
-      const hit: string[] = [];
-      bodyRef.current?.querySelectorAll<HTMLElement>("[data-occ]").forEach((el) => {
-        const b = el.getBoundingClientRect();
-        if (b.right >= r.l && b.left <= r.r && b.bottom >= r.t && b.top <= r.b) hit.push(el.dataset.occ!);
-      });
-      setSelecting(true);
-      setSel((prev) => new Set(add ? [...prev, ...hit] : hit));
-    };
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", up);
-  };
-
-  const picked = (entries ?? []).filter((e) => sel.has(e.id));
-  const leave = () => { setSelecting(false); setSel(new Set()); setBulkMsg(""); };
+  const picked = [...sel.values()].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const leave = () => { setSelecting(false); setSel(new Map()); setAnchorId(null); setBulkMsg(""); };
   /** Mark each picked chore done, or take back its outcome -- one call each,
    *  as the panel would make, so Choreboard's own rules decide every one. */
   const bulk = async (what: "done" | "undo", note: string) => {
@@ -152,7 +148,8 @@ export function CalendarPage({ me }: { me: Person }) {
       skipped ? `${skipped} already ${what === "done" ? "recorded or skipped" : "not recorded"}` : "",
       refused.length ? `refused: ${refused.join("; ")}` : "",
     ].filter(Boolean).join(" · "));
-    setSel(new Set());
+    setSel(new Map());      // applied: the picks are done with
+    setAnchorId(null);
     load();
   };
   const title = view === "month" ? monthLabel(anchor)
@@ -173,8 +170,8 @@ export function CalendarPage({ me }: { me: Person }) {
           <button className="ghost" onClick={() => step(1)} aria-label={view === "month" ? "Next month" : "Next week"}>›</button>
           <label className="inline"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> Only mine</label>
           <button className={selecting ? "" : "ghost"} aria-pressed={selecting}
-            title="Pick several chores (or drag a box over them) to mark them done or not done together"
-            onClick={() => (selecting ? leave() : setSelecting(true))}>Select</button>
+            title="Bulk: click to pick a chore, Ctrl/Cmd-click to add another, Shift-click to pick everything between; then mark them done or not done together"
+            onClick={() => (selecting ? leave() : setSelecting(true))}>Bulk</button>
         </div>
       </div>
 
@@ -185,7 +182,7 @@ export function CalendarPage({ me }: { me: Person }) {
       </ul>
 
       <ErrorNote error={error} />
-      <div ref={bodyRef} onPointerDown={onPointerDown} className={selecting ? "selecting" : ""}>
+      <div className={selecting ? "selecting" : ""}>
       {entries && view === "agenda" && (
         <ol className="days">
           {days.map((d) => (
@@ -213,13 +210,12 @@ export function CalendarPage({ me }: { me: Person }) {
       )}
 
       </div>
-      {box && <div className="marquee" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} aria-hidden />}
       {selecting && (
         <BulkBar count={picked.length} busy={busy} message={bulkMsg}
           canDone={picked.filter((e) => !e.outcome && !e.skipped).length}
           canUndo={picked.filter((e) => e.outcome).length}
           onDone={() => bulk("done", "")} onUndo={(note) => bulk("undo", note)}
-          onClear={() => { setSel(new Set()); setBulkMsg(""); }} onLeave={leave} />
+          onClear={() => { setSel(new Map()); setAnchorId(null); setBulkMsg(""); }} onLeave={leave} />
       )}
 
       {open && (
@@ -233,7 +229,7 @@ export function CalendarPage({ me }: { me: Person }) {
 interface ItemCtx {
   chore: (id: number) => Chore | undefined;
   person: (id: number | null) => Person | undefined;
-  open: (e: Entry) => void;
+  open: (e: Entry, ev?: React.MouseEvent) => void;
   selected: (id: string) => boolean;
 }
 
@@ -247,7 +243,7 @@ function BulkBar({ count, busy, message, canDone, canUndo, onDone, onUndo, onCle
   return (
     <div className="bulkbar" role="region" aria-label="Selected chores">
       <strong>{count} selected</strong>
-      <span className="muted hint">{count ? "" : "Click chores, or drag a box over them."}</span>
+      <span className="muted hint">{count ? "Kept across views until you apply an action." : "Click a chore; Ctrl/Cmd-click adds another; Shift-click picks everything between."}</span>
       <button disabled={busy || !canDone} onClick={onDone} title={`Mark ${canDone} done`}>Mark done{canDone ? ` (${canDone})` : ""}</button>
       <label className="inline undo-note">Why
         <input aria-label="Why undo" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -276,7 +272,7 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
     : e.group_id ? "Swapped" : "";
   if (compact) {
     return (
-      <button className={cls} onClick={() => ctx.open(e)} data-occ={e.id} aria-pressed={ctx.selected(e.id) || undefined}
+      <button className={cls} onClick={(ev) => ctx.open(e, ev)} data-occ={e.id} aria-pressed={ctx.selected(e.id) || undefined}
         aria-label={`${c?.title ?? "Chore"}, ${p?.name ?? "?"}${covered ? ` for ${forWhom}` : ""}${state ? `, ${state}` : ""}`}
         title={`${c?.title ?? "Chore"} — ${p?.name}${timeWindow(e.available, e.due) ? `, ${timeWindow(e.available, e.due)}` : ""}${state ? ` (${state})` : ""}`}>
         <span aria-hidden>{c?.icon || "•"}</span>
@@ -287,7 +283,7 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
     );
   }
   return (
-    <button className={cls} onClick={() => ctx.open(e)} data-occ={e.id} aria-pressed={ctx.selected(e.id) || undefined}>
+    <button className={cls} onClick={(ev) => ctx.open(e, ev)} data-occ={e.id} aria-pressed={ctx.selected(e.id) || undefined}>
       <span className="icon" aria-hidden>{c?.icon || "•"}</span>
       <span className="grow">
         <strong>{c?.title ?? `Chore ${e.chore_id}`}</strong>
