@@ -301,3 +301,75 @@ describe("undoing a swap", () => {
     expect(within(panel).getByText(/Undo swap: a later swap on Sun Oct 25 has to be undone first\./)).toBeInTheDocument();
   });
 });
+
+describe("bulk", () => {
+  const chip = (dayOffset: number) => {
+    const e = s.entries.find((x) => x.date === addDays(MON, dayOffset))!;
+    return document.querySelector<HTMLElement>(`[data-occ="${e.id}"]`)!;
+  };
+  const start = async () => {
+    show();
+    await screen.findAllByRole("button", { name: /Walk the dog/ });
+    await userEvent.click(screen.getByRole("button", { name: "Bulk" }));
+    return screen.getByRole("region", { name: "Selected chores" });
+  };
+
+  it("click picks one; Ctrl-click adds another; Shift-click picks everything between; no panel opens", async () => {
+    const bar = await start();
+    const user = userEvent.setup();
+    await user.click(chip(0));
+    expect(within(bar).getByText("1 selected")).toBeInTheDocument();
+    await user.click(chip(1));
+    expect(within(bar).getByText("1 selected")).toBeInTheDocument();     // a plain click: just this one
+    expect(chip(0)).not.toHaveClass("sel");
+    await user.keyboard("{Control>}"); await user.click(chip(4)); await user.keyboard("{/Control}");
+    expect(within(bar).getByText("2 selected")).toBeInTheDocument();
+    await user.keyboard("{Shift>}"); await user.click(chip(6)); await user.keyboard("{/Shift}");
+    expect(within(bar).getByText("4 selected")).toBeInTheDocument();     // 1, then 4..6
+    expect([1, 4, 5, 6].every((d) => chip(d).classList.contains("sel"))).toBe(true);
+    expect(chip(2)).not.toHaveClass("sel");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(within(bar).getByRole("button", { name: /Mark done \(4\)/ }));
+    await waitFor(() => expect(within(bar).getByRole("status")).toHaveTextContent("Marked done: 4"));
+    expect(within(bar).getByText("0 selected")).toBeInTheDocument();     // applied: cleared
+  });
+
+  it("picks are kept when the view or the week changes, and act on all of them", async () => {
+    const bar = await start();
+    const user = userEvent.setup();
+    await user.click(chip(0));
+    await user.click(screen.getByRole("button", { name: "Next week" }));
+    await screen.findAllByRole("button", { name: /Walk the dog/ });
+    await user.keyboard("{Control>}"); await user.click(chip(9)); await user.keyboard("{/Control}");
+    await user.click(screen.getByRole("button", { name: "Week" }));
+    expect(within(bar).getByText("2 selected")).toBeInTheDocument();
+    await user.click(within(bar).getByRole("button", { name: /Mark done \(2\)/ }));
+    await waitFor(() => expect(within(bar).getByRole("status")).toHaveTextContent("Marked done: 2"));
+    expect(s.calls.filter((c) => /outcome$/.test(c.path)).map((c) => c.path)).toEqual(
+      [`/api/occurrences/7:${addDays(MON, 0)}:rule:2/outcome`, `/api/occurrences/7:${addDays(MON, 9)}:rule:2/outcome`]);
+  });
+
+  it("Mark not done takes back each outcome, with the reason given once", async () => {
+    s.entries[0].outcome = { id: 50, status: "done", assignee_id: 2, done_by_id: 2, note: "", recorded_by: 1, recorded_at: "x" };
+    s.entries[1].outcome = { id: 51, status: "done", assignee_id: 3, done_by_id: 3, note: "", recorded_by: 1, recorded_at: "x" };
+    const bar = await start();
+    const user = userEvent.setup();
+    await user.click(chip(0));
+    await user.keyboard("{Shift>}"); await user.click(chip(2)); await user.keyboard("{/Shift}");
+    expect(within(bar).getByRole("button", { name: /Mark done \(1\)/ })).toBeInTheDocument();
+    const why = within(bar).getByLabelText("Why undo");
+    await user.clear(why); await user.type(why, "wrong week");
+    await user.click(within(bar).getByRole("button", { name: /Mark not done \(2\)/ }));
+    await waitFor(() => expect(within(bar).getByRole("status")).toHaveTextContent("Undone: 2 · 1 already not recorded"));
+    expect(s.calls.filter((c) => /undo$/.test(c.path)).map((c) => c.body)).toEqual([{ note: "wrong week" }, { note: "wrong week" }]);
+  });
+
+  it("a chore you may not mark is listed with why, not tried", async () => {
+    s.entries[0] = { ...s.entries[0], can: [], cannot: { done: "opens at 4 PM" } };
+    const bar = await start();
+    await userEvent.click(chip(0));
+    await userEvent.click(within(bar).getByRole("button", { name: /Mark done/ }));
+    await waitFor(() => expect(within(bar).getByRole("status")).toHaveTextContent(/refused: Walk the dog .*: opens at 4 PM/));
+    expect(s.calls.some((c) => /outcome$/.test(c.path))).toBe(false);
+  });
+});
