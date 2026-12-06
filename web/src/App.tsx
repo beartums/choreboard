@@ -59,11 +59,11 @@ function Shell({ me, actAs }: { me: Me; actAs: (id: number | null) => void }) {
         </nav>
         {p?.via_name ? (
           <button className="acting" onClick={() => actAs(null)} aria-label={`Stop acting as ${p.name}`} title={`You are ${p.via_name}, acting as ${p.name}. Click to stop.`}>
-            {p.avatar_url ? <Avatar person={p} size={20} empty="none" /> : "👤"} as {p.name} ✕
+            {p.avatar_url ? <Avatar person={p} size={26} empty="none" /> : "👤"} as {p.name} ✕
           </button>
         ) : p?.role === "admin" && <ActAsPicker me={p} onPick={actAs} />}
         <NavLink to="/notifications" className="who" title={`${me.email} · notification settings`}>
-          <Avatar empty="none" size={26} person={p?.via_name ? { name: p.via_name, avatar_url: p.via_avatar_url } : p} />
+          <Avatar empty="none" size={34} person={p?.via_name ? { name: p.via_name, avatar_url: p.via_avatar_url } : p} />
           <span className="who-name">{p?.via_name ?? p?.name}</span>
         </NavLink>
       </header>
@@ -97,7 +97,7 @@ function ActAsPicker({ me, onPick }: { me: Person; onPick: (id: number) => void 
       <button className="ghost" aria-label="Act as someone else" aria-expanded={open} title="Act as someone else"
         onClick={() => setOpen(!open)}>
         {me.avatar_url
-          ? <><Avatar person={me} size={22} empty="none" /><span className="act-as-sw" aria-hidden>⇄</span></>
+          ? <><Avatar person={me} size={28} empty="none" /><span className="act-as-sw" aria-hidden>⇄</span></>
           : "👤"}
       </button>
       {open && (
@@ -105,7 +105,7 @@ function ActAsPicker({ me, onPick }: { me: Person; onPick: (id: number) => void 
           <span className="muted">Act as:</span>
           {(people ?? []).filter((x) => x.id !== me.id).map((x) => (
             <button key={x.id} role="menuitem" className="chip" onClick={() => { setOpen(false); onPick(x.id); }}>
-              <Avatar person={x} size={20} empty="none" />{x.name}</button>
+              <Avatar person={x} size={26} empty="none" />{x.name}</button>
           ))}
         </div>
       )}

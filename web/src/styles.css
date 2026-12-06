@@ -247,3 +247,10 @@ a.button.ghost { background: transparent; color: var(--accent); }
 .who:has(.avatar), .acting:has(.avatar), .act-as-menu .chip:has(.avatar) { display: inline-flex; align-items: center; gap: .35rem; }
 .inbox .avatar { margin-top: .15rem; }
 @media (max-width: 560px) { .who:has(.avatar) .who-name { display: none; } }
+
+/* A big copy of an avatar on hover or hold (components/Avatar.tsx). */
+.avatar-peek { position: fixed; z-index: 100; pointer-events: none; display: flex; flex-direction: column; align-items: center;
+  gap: .35rem; padding: 6px; border-radius: 12px; background: var(--card); border: 1px solid var(--line);
+  box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+.avatar-peek img { width: 168px; height: 168px; border-radius: 50%; object-fit: cover; display: block; }
+.avatar-peek-name { font-size: .8rem; color: var(--fg); }

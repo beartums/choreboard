@@ -21,8 +21,8 @@ export function RequestPage() {
   }
 
   if (!r) return <section><h1>Request</h1>{error ? <ErrorNote error={error} /> : <p className="muted">Loading…</p>}</section>;
-  const from = <><Avatar person={{ name: r.from_name, avatar_url: r.from_avatar_url }} size={22} empty="none" /> <strong>{r.from_name}</strong></>;
-  const to = <><Avatar person={{ name: r.to_name, avatar_url: r.to_avatar_url }} size={22} empty="none" /> <strong>{r.to_name}</strong></>;
+  const from = <><Avatar person={{ name: r.from_name, avatar_url: r.from_avatar_url }} size={28} empty="none" /> <strong>{r.from_name}</strong></>;
+  const to = <><Avatar person={{ name: r.to_name, avatar_url: r.to_avatar_url }} size={28} empty="none" /> <strong>{r.to_name}</strong></>;
   const noun = r.kind === "give" ? "Hand-off" : r.kind === "undo" ? "Undo a swap" : "Swap";
   return (
     <section className="stack request-page">
