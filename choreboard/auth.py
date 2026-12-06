@@ -139,7 +139,8 @@ class Authenticator:
             raise Forbidden("only an admin can act as someone else")
         if admin["id"] == caller.person["id"]:
             return caller
-        person = {**caller.person, "via_id": admin["id"], "via_name": admin["name"]}
+        person = {**caller.person, "via_id": admin["id"], "via_name": admin["name"],
+                  "via_avatar_url": admin.get("avatar_url")}
         return Caller(caller.email, person, caller.via, caller.scopes, caller.token_id)
 
     def _act_as(self, caller: Caller, person_id: str) -> Caller:
@@ -157,7 +158,7 @@ class Authenticator:
             raise Forbidden("they're no longer active")
         if target["id"] == me["id"]:
             return caller
-        person = {**target, "via_id": me["id"], "via_name": me["name"]}
+        person = {**target, "via_id": me["id"], "via_name": me["name"], "via_avatar_url": me.get("avatar_url")}
         return Caller(caller.email, person, caller.via, caller.scopes, caller.token_id)
 
     def _token(self, raw: str, act_as: str) -> Caller:

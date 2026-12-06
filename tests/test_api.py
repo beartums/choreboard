@@ -341,3 +341,49 @@ def test_an_admin_signed_in_can_act_as_someone(client, home):
     T = {**as_("tucker@example.com"), "X-Choreboard-Act-As": str(ids["eric"])}
     assert client.get("/api/me", headers=T).status_code == 403
     assert client.get("/api/me", headers={**E, "X-Choreboard-Act-As": "999"}).status_code == 403
+
+
+def test_avatar_url_in_every_person_payload(client, home, monkeypatch):
+    E, ids = home["E"], home["ids"]
+    T = as_("tucker@example.com")
+    # Off by default: the field is there, and null.
+    assert {p["avatar_url"] for p in client.get("/api/people", headers=E).json()} == {None}
+
+    monkeypatch.setenv("CHOREBOARD_AVATAR_URL", "https://pics.example/u/{email}/avatar")
+    url = lambda who: f"https://pics.example/u/{who}%40example.com/avatar"   # noqa: E731
+    people = client.get("/api/people", headers=E).json()
+    assert {p["name"]: p["avatar_url"] for p in people} == {
+        "Eric": url("eric"), "Tucker": url("tucker"), "Cass": url("cass"), "Mom": url("mom")}
+    assert client.get("/api/me", headers=T).json()["person"]["avatar_url"] == url("tucker")
+
+    # Someone with no sign-in email has none; created and patched people carry it.
+    dog = client.post("/api/people", json={"name": "Rex"}, headers=E).json()
+    assert dog["avatar_url"] is None
+    patched = client.patch(f"/api/people/{dog['id']}", json={"email": "rex@example.com"}, headers=E).json()
+    assert patched["avatar_url"] == url("rex")
+
+    # Acting as someone: theirs, plus the admin's beside it.
+    me = client.get("/api/me", headers={**E, "X-Choreboard-Act-As": str(ids["tucker"])}).json()["person"]
+    assert me["avatar_url"] == url("tucker") and me["via_avatar_url"] == url("eric")
+    nav = client.post("/api/tokens", json={"name": "nav", "scopes": ["read", "act_as"]}, headers=E).json()
+    V = {"Authorization": f"Bearer {nav['token']}", "X-Choreboard-As": "tucker@example.com",
+         "X-Choreboard-Via": "eric@example.com"}
+    me = client.get("/api/me", headers=V).json()["person"]
+    assert me["avatar_url"] == url("tucker") and me["via_avatar_url"] == url("eric")
+
+    # A request's page names both sides' avatars.
+    wed, sun = day(client, T, "2026-10-21")[0], day(client, T, "2026-10-25")[0]
+    rid = client.post("/api/swap-requests", json={"a": wed["id"], "b": sun["id"], "reason": "practice"},
+                      headers=T).json()["id"]
+    view = client.get(f"/api/swap-requests/{rid}", headers=E).json()
+    assert (view["from_avatar_url"], view["to_avatar_url"]) == (url("tucker"), url("eric"))
+
+    # The inbox names who did it, with their avatar.
+    item = client.get("/api/me/inbox", headers=E).json()["items"][0]
+    assert item["actor_id"] == ids["tucker"] and item["actor_name"] == "Tucker"
+    assert item["actor_avatar_url"] == url("tucker")
+
+    monkeypatch.delenv("CHOREBOARD_AVATAR_URL")
+    view = client.get(f"/api/swap-requests/{rid}", headers=E).json()
+    assert view["from_avatar_url"] is None and view["to_avatar_url"] is None
+    assert client.get("/api/me/inbox", headers=E).json()["items"][0]["actor_avatar_url"] is None

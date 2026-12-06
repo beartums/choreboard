@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type InboxItem } from "../api";
+import { Avatar } from "../components/Avatar";
 import { ErrorNote } from "../components/ErrorNote";
 import { inboxChanged } from "../components/useUnread";
 
@@ -61,6 +62,7 @@ export function InboxPage() {
         <ul className="list" aria-label="Notifications">
           {items.map((n) => (
             <li key={n.id} className={`row inbox${n.read_at ? "" : " unread"}`}>
+              <Avatar person={n.actor_name ? { name: n.actor_name, avatar_url: n.actor_avatar_url } : null} size={32} empty="none" />
               <button className="grow plain" onClick={() => open(n)} aria-label={`${n.read_at ? "" : "Unread: "}${n.title}`}>
                 <strong>{n.title}</strong>
                 <span className="block">{n.body}</span>

@@ -9,9 +9,12 @@ export interface Person {
   email: string | null;
   role: "admin" | "member";
   active: number;
+  /** An image for this person (CHOREBOARD_AVATAR_URL); null without a template or an email. */
+  avatar_url?: string | null;
   /** Set while an admin is acting as this person: the admin. */
   via_id?: number;
   via_name?: string;
+  via_avatar_url?: string | null;
 }
 
 /** An admin acting as someone in this tab (X-Choreboard-Act-As). Kept for
@@ -150,12 +153,17 @@ export interface InboxItem {
   date: string | null;
   /** The event's own page, e.g. a request's approve page. */
   path?: string | null;
+  /** Who did it (null for Choreboard itself). */
+  actor_id?: number | null;
+  actor_name?: string | null;
+  actor_avatar_url?: string | null;
 }
 
 export interface RequestSide { key: string; date: string; person: string; what: string }
 export interface SwapRequestView {
   id: number; kind: "swap" | "undo" | "give"; status: string; reason: string; answer: string;
   from_person: number; to_person: number; from_name: string; to_name: string;
+  from_avatar_url?: string | null; to_avatar_url?: string | null;
   mine: RequestSide; theirs: RequestSide | null; can: ("approve" | "decline" | "cancel")[];
 }
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, timeWindow, type Chore, type Entry, type Person } from "../api";
+import { Avatar } from "../components/Avatar";
 import { ErrorNote } from "../components/ErrorNote";
 import { OccurrencePanel } from "../components/OccurrencePanel";
 import { addDays, addMonths, dayLabel, monthGrid, monthLabel, parse, today, weekStart } from "../dates";
@@ -177,7 +178,7 @@ export function CalendarPage({ me }: { me: Person }) {
 
       <ul className="points" aria-label="Points">
         {people.map((p) => (
-          <li key={p.id}><span className={`swatch c-${p.color || "none"}`} aria-hidden /> {p.name} <strong>{points[p.id] ?? "…"}</strong></li>
+          <li key={p.id}><Avatar person={p} size={22} /> {p.name} <strong>{points[p.id] ?? "…"}</strong></li>
         ))}
       </ul>
 
@@ -276,7 +277,7 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
         aria-label={`${c?.title ?? "Chore"}, ${p?.name ?? "?"}${covered ? ` for ${forWhom}` : ""}${state ? `, ${state}` : ""}`}
         title={`${c?.title ?? "Chore"} — ${p?.name}${timeWindow(e.available, e.due) ? `, ${timeWindow(e.available, e.due)}` : ""}${state ? ` (${state})` : ""}`}>
         <span aria-hidden>{c?.icon || "•"}</span>
-        <span className={`swatch c-${p?.color || "none"}`} aria-hidden />
+        <Avatar person={p} size={18} />
         <span className="chipname">{p?.name}</span>
         {state && <span className="chipstate" aria-hidden>{e.outcome ? "✓" : e.skipped ? "–" : e.pending_swap ? "⇄?" : "⇄"}</span>}
       </button>
@@ -288,7 +289,7 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
       <span className="grow">
         <strong>{c?.title ?? `Chore ${e.chore_id}`}</strong>
         <span className="muted block">
-          <span className={`swatch c-${p?.color || "none"}`} aria-hidden /> {p?.name ?? "?"}
+          <Avatar person={p} size={18} /> {p?.name ?? "?"}
           {timeWindow(e.available, e.due) && ` · ${timeWindow(e.available, e.due)}`}
           {moved && ` · instead of ${ctx.person(e.scheduled_person_id)?.name}`}
           {covered && (e.outcome!.status === "covered" ? ` · covering for ${forWhom}` : ` · ${forWhom} missed it`)}

@@ -47,6 +47,18 @@ describe("calendar", () => {
     expect(within(screen.getByRole("list", { name: "Points" })).getByText("9")).toBeInTheDocument();
   });
 
+  it("shows avatars on chips and in the points list when people have one, the dots when not", async () => {
+    s.people = PEOPLE.map((p) => (p.id === 2 ? { ...p, color: "mint", avatar_url: "https://pics.example/u/tucker/avatar" } : p));
+    localStorage.setItem("choreboard.view", "week");
+    show();
+    await screen.findAllByRole("button", { name: /Walk the dog/ });
+    const pics = screen.getAllByRole("img", { name: "Tucker" });
+    expect(pics.length).toBe(3);                      // Monday, Wednesday, the points list
+    expect(pics[0].parentElement).toHaveClass("avatar", "c-mint");
+    expect(screen.queryAllByRole("img", { name: "Cass" })).toHaveLength(0);
+    expect(document.querySelectorAll(".occ.chip .swatch").length).toBe(5);
+  });
+
   it("records 'I did it'", async () => {
     show();
     const panel = await open(6);                      // Eric's Sunday
