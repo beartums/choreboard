@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { act } from "react";
 import { Avatar } from "./Avatar";
 
 const tucker = { name: "Tucker", color: "mint" };
@@ -42,5 +43,32 @@ describe("Avatar", () => {
     fireEvent.error(screen.getByRole("img"));
     rerender(<Avatar person={{ ...tucker, avatar_url: "https://pics.example/b" }} />);
     expect(screen.getByRole("img")).toHaveAttribute("src", "https://pics.example/b");
+  });
+
+  it("hovering a picture a moment shows a big copy with the name; leaving hides it", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Avatar person={{ ...tucker, avatar_url: "/u/t/avatar" }} size={20} />);
+      const box = document.querySelector("[data-avatar]")!;
+      fireEvent.mouseEnter(box);
+      expect(screen.queryByRole("tooltip")).toBeNull();
+      act(() => { vi.advanceTimersByTime(300); });
+      const peek = screen.getByRole("tooltip");
+      expect(peek.querySelector("img")?.getAttribute("src")).toBe("/u/t/avatar");
+      expect(peek.querySelector("img")?.getAttribute("width")).toBe("168");
+      expect(peek.textContent).toBe("Tucker");
+      fireEvent.mouseLeave(box);
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("no peek for the dot", () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = render(<Avatar person={{ ...tucker, avatar_url: null }} />);
+      fireEvent.mouseEnter(container.firstChild as Element);
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(screen.queryByRole("tooltip")).toBeNull();
+    } finally { vi.useRealTimers(); }
   });
 });
