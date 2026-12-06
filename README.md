@@ -45,6 +45,7 @@ npm run build      # into choreboard/static, which the API serves at /
 | `CHOREBOARD_SMTP_USER` / `_PASSWORD` | — | email notifications (Gmail: an app password); or set them in Settings |
 | `CHOREBOARD_SMTP_HOST` / `_PORT` / `_FROM` | `smtp.gmail.com` / `587` / `Choreboard <user>` | |
 | `CHOREBOARD_DISCORD_TOKEN` | — | Discord notifications: a bot token; or set it in Settings |
+| `CHOREBOARD_AVATAR_URL` | — | a picture per person, e.g. `https://<host>/u/{email}/avatar`; `{email}` and `{name}` are filled in URL-encoded. Unset: no avatars, the colour dots as before. People with no email get none. |
 
 Notification credentials can come from the environment or be set by an admin
 under **Settings**, where they're stored encrypted with `CHOREBOARD_SECRET_KEY`.

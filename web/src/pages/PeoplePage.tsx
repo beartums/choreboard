@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, type Person } from "../api";
+import { Avatar } from "../components/Avatar";
 import { ErrorNote } from "../components/ErrorNote";
 
 export const COLORS = ["", "coral", "mint", "butter", "sky", "rose", "leaf", "lilac", "sand"];
@@ -30,7 +31,7 @@ export function PeoplePage() {
               </li>
             ) : (
               <li key={p.id} className="row">
-                <span className={`swatch c-${p.color || "none"}`} aria-hidden />
+                <Avatar person={p} size={36} />
                 <span className="grow">
                   <strong>{p.name}</strong>
                   {p.role === "admin" && <span className="tag">admin</span>}

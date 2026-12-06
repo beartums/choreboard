@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { api, ApiError, getActingAs, setActingAs, type Me, type Person } from "./api";
+import { Avatar } from "./components/Avatar";
 import { ErrorNote } from "./components/ErrorNote";
 import { Logo } from "./components/Logo";
 import { CalendarPage } from "./pages/CalendarPage";
@@ -58,10 +59,13 @@ function Shell({ me, actAs }: { me: Me; actAs: (id: number | null) => void }) {
         </nav>
         {p?.via_name ? (
           <button className="acting" onClick={() => actAs(null)} title={`You are ${p.via_name}, acting as ${p.name}. Click to stop.`}>
-            👤 as {p.name} ✕
+            👤 as <Avatar person={p} size={20} empty="none" />{p.name} ✕
           </button>
         ) : p?.role === "admin" && <ActAsPicker me={p} onPick={actAs} />}
-        <NavLink to="/notifications" className="who" title={`${me.email} · notification settings`}>{p?.via_name ?? p?.name}</NavLink>
+        <NavLink to="/notifications" className="who" title={`${me.email} · notification settings`}>
+          <Avatar empty="none" size={26} person={p?.via_name ? { name: p.via_name, avatar_url: p.via_avatar_url } : p} />
+          <span className="who-name">{p?.via_name ?? p?.name}</span>
+        </NavLink>
       </header>
       <main className="page">
         <Routes>
@@ -96,7 +100,8 @@ function ActAsPicker({ me, onPick }: { me: Person; onPick: (id: number) => void 
         <div className="act-as-menu" role="menu" aria-label="Act as">
           <span className="muted">Act as:</span>
           {(people ?? []).filter((x) => x.id !== me.id).map((x) => (
-            <button key={x.id} role="menuitem" className="chip" onClick={() => { setOpen(false); onPick(x.id); }}>{x.name}</button>
+            <button key={x.id} role="menuitem" className="chip" onClick={() => { setOpen(false); onPick(x.id); }}>
+              <Avatar person={x} size={20} empty="none" />{x.name}</button>
           ))}
         </div>
       )}

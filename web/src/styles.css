@@ -65,6 +65,11 @@ button.danger:not(.ghost) { background: var(--danger); color: #fff; }
 .chips button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 
 .swatch { width: .9rem; height: .9rem; border-radius: 50%; background: var(--line); flex: none; }
+/* Before the colour classes: they set the ring's colour. */
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
+          border-radius: 50%; background: var(--line); vertical-align: middle; overflow: hidden; }
+.avatar.failed { background: none; }
+.avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; background: var(--card); }
 .c-coral { background: var(--coral); } .c-mint { background: var(--mint); } .c-butter { background: var(--sunshine); }
 .c-sky { background: var(--blue); } .c-rose { background: #e85a8f; } .c-leaf { background: #74b34f; }
 .c-lilac { background: #a98be8; } .c-sand { background: #c9a87a; }
@@ -233,3 +238,8 @@ a.button.ghost { background: transparent; color: var(--accent); }
 .bulkbar .hint { flex: 1 1 auto; }
 .bulkbar .undo-note input { width: 12rem; margin-left: .35rem; }
 .bulkbar .bulkmsg { flex: 1 0 100%; margin: 0; font-size: .9rem; }
+
+/* Only where there is a picture: without one, everything stays as it was. */
+.who:has(.avatar), .acting:has(.avatar), .act-as-menu .chip:has(.avatar) { display: inline-flex; align-items: center; gap: .35rem; }
+.inbox .avatar { margin-top: .15rem; }
+@media (max-width: 560px) { .who:has(.avatar) .who-name { display: none; } }

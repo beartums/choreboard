@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Any, Iterator
 
 from . import notify, policy, settings
+from .avatars import avatar_url, with_avatar
 from .calendar import Occurrence, OccurrenceKey, Override, Pattern, Rule, calendar, plan_swap
 
 log = logging.getLogger("choreboard.service")
@@ -137,7 +138,7 @@ class Service:
         row = self._one("SELECT * FROM people WHERE id = ?", pid)
         if row is None:
             raise NotFound(f"no person {pid}")
-        return dict(row)
+        return with_avatar(dict(row))
 
     def _chore(self, cid: int) -> dict[str, Any]:
         row = self._one("SELECT * FROM chores WHERE id = ?", cid)
@@ -152,6 +153,10 @@ class Service:
             return "Someone"
         row = self._one("SELECT name FROM people WHERE id = ?", pid)
         return row["name"] if row else f"#{pid}"
+
+    def _avatar(self, pid: int | None) -> str | None:
+        row = self._one("SELECT name, email FROM people WHERE id = ?", pid) if pid is not None else None
+        return avatar_url(dict(row)) if row else None
 
     def _actor_name(self, actor: dict[str, Any] | None) -> str:
         """Who did it, in words: "Tucker", or "Tucker (Eric, as Tucker)" when an
@@ -211,7 +216,7 @@ class Service:
     def person_by_email(self, email: str, include_inactive: bool = False) -> dict[str, Any] | None:
         row = self._one("SELECT * FROM people WHERE email = ?" + ("" if include_inactive else " AND active = 1"),
                         email.strip().lower())
-        return dict(row) if row else None
+        return with_avatar(dict(row)) if row else None
 
     def update_person(self, actor: dict[str, Any] | None, pid: int, **fields: Any) -> dict[str, Any]:
         """Change name, email, color, role or active."""
@@ -241,7 +246,7 @@ class Service:
         return self._person(pid)
 
     def people(self) -> list[dict[str, Any]]:
-        return [dict(r) for r in self._all("SELECT * FROM people WHERE active = 1 ORDER BY id")]
+        return [with_avatar(dict(r)) for r in self._all("SELECT * FROM people WHERE active = 1 ORDER BY id")]
 
     def create_chore(self, actor: dict[str, Any] | None, title: str, *, points: int = 0,
                      description: str = "", icon: str = "") -> dict[str, Any]:
@@ -655,6 +660,7 @@ class Service:
             except Error:
                 return {"key": key_str(k), "date": k[1].isoformat(), "person": "?", "what": key_str(k)}
         out = {**r, "from_name": self._name(r["from_person"]), "to_name": self._name(r["to_person"]),
+               "from_avatar_url": self._avatar(r["from_person"]), "to_avatar_url": self._avatar(r["to_person"]),
                "kind": r.get("kind") or "swap", "mine": side(a), "theirs": None if a == b else side(b), "can": []}
         if r["status"] == "pending":
             if me == r["to_person"] or admin:
@@ -1108,11 +1114,15 @@ class Service:
     def inbox(self, person_id: int, unread_only: bool = False, limit: int = 50) -> list[dict[str, Any]]:
         """A person's notifications, newest first."""
         self._person(person_id)
-        return [dict(r) for r in self._all(
+        rows = [dict(r) for r in self._all(
             "SELECT n.id, n.read_at, n.created_at, e.kind, e.title, e.body, e.chore_id, e.date, e.actor_id,"
-            " json_extract(e.payload, '$.path') AS path"
-            " FROM notifications n JOIN events e ON e.id = n.event_id WHERE n.person_id = ?"
+            " json_extract(e.payload, '$.path') AS path, p.name AS actor_name, p.email AS actor_email"
+            " FROM notifications n JOIN events e ON e.id = n.event_id LEFT JOIN people p ON p.id = e.actor_id"
+            " WHERE n.person_id = ?"
             + (" AND n.read_at IS NULL" if unread_only else "") + " ORDER BY n.id DESC LIMIT ?", person_id, limit)]
+        for r in rows:
+            r["actor_avatar_url"] = avatar_url({"name": r["actor_name"], "email": r.pop("actor_email")})
+        return rows
 
     def unread(self, person_id: int) -> int:
         return int(self._one("SELECT COUNT(*) FROM notifications WHERE person_id = ? AND read_at IS NULL",

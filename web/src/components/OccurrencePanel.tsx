@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, timeWindow, type Chore, type Entry, type PendingRequest, type Person, type Settle,
   type Status } from "../api";
 import { addDays, dayLabel, today } from "../dates";
+import { Avatar } from "./Avatar";
 import { ErrorNote } from "./ErrorNote";
 import { SwapPicker, type Candidate } from "./SwapPicker";
 
@@ -58,7 +59,7 @@ export function OccurrencePanel({ entry, chores, people, onClose, onChanged }: {
           <button className="ghost" onClick={onClose} aria-label="Close">✕</button>
         </div>
         <p className="muted">
-          {dayLabel(entry.date)}{timeWindow(entry.available, entry.due) && ` · ${timeWindow(entry.available, entry.due)}`} · <strong>{name(entry.person_id)}</strong>
+          {dayLabel(entry.date)}{timeWindow(entry.available, entry.due) && ` · ${timeWindow(entry.available, entry.due)}`} · <Avatar person={people.find((p) => p.id === entry.person_id)} size={20} empty="none" /> <strong>{name(entry.person_id)}</strong>
           {entry.scheduled_person_id != null && ` (instead of ${name(entry.scheduled_person_id)})`}
           {chore && ` · ${chore.points} pt${chore.points === 1 ? "" : "s"}`}
         </p>

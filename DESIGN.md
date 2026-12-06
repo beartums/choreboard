@@ -229,3 +229,10 @@ and recorded the same way. Per tab (sessionStorage); a 403 drops it.
 **Hand-offs** (v0.10.0): a member can ask someone to take their chore that day
 (a request of kind `give`, both sides the same occurrence). Tentative until
 the other person accepts; then it's a reassign override. Admins give directly.
+
+**Avatars** (`avatars.py`): no images are stored. `CHOREBOARD_AVATAR_URL` is a
+template pointing at another service; every person the API returns carries
+`avatar_url` (null without a template or an email), request views
+`from_/to_avatar_url`, inbox items `actor_name`/`actor_avatar_url`, and an
+admin acting as someone `via_avatar_url`. The UI rings each picture in the
+person's colour and falls back to the colour dot when there's none or it fails.
