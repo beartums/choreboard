@@ -26,12 +26,33 @@ describe("acting as someone", () => {
     renderAt("/calendar");
     await userEvent.click(await screen.findByRole("button", { name: "Act as someone else" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Tucker" }));
-    const stop = await screen.findByRole("button", { name: "👤 as Tucker ✕" });
+    const stop = await screen.findByRole("button", { name: "Stop acting as Tucker" });
+    expect(stop.textContent).toBe("👤 as Tucker ✕");                       // no pictures: as before
     expect(s.calls.filter((c) => c.path === "/api/me").at(-1)?.actAs).toBe("2");
     expect(screen.queryByRole("link", { name: "People" })).toBeNull();       // Tucker's view
     await userEvent.click(stop);
     expect(await screen.findByRole("link", { name: "People" })).toBeInTheDocument();
     expect(s.calls.filter((c) => c.path === "/api/me").at(-1)?.actAs).toBeUndefined();
+  });
+});
+
+describe("acting as someone, with pictures", () => {
+  it("the picker shows your face and the pill shows theirs", async () => {
+    const s = fakeApi();
+    s.me.person = { ...s.me.person!, avatar_url: "/u/eric/avatar" };
+    s.people.splice(0, s.people.length, s.me.person,
+      { id: 2, name: "Tucker", color: "", email: "t@x", role: "member" as const, active: 1, avatar_url: "/u/t/avatar" });
+    renderAt("/calendar");
+    const pick = await screen.findByRole("button", { name: "Act as someone else" });
+    expect(pick.querySelector("img")?.getAttribute("src")).toBe("/u/eric/avatar");
+    expect(pick.textContent).toContain("⇄");
+    await userEvent.click(pick);
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Tucker/ }));
+    const stop = await screen.findByRole("button", { name: "Stop acting as Tucker" });
+    expect(stop.querySelector("img")?.getAttribute("src")).toBe("/u/t/avatar");
+    expect(stop.textContent).not.toContain("👤");
+    await userEvent.click(stop);                                             // acting-as is remembered: leave it off
+    expect(await screen.findByRole("link", { name: "People" })).toBeInTheDocument();
   });
 });
 

@@ -58,8 +58,8 @@ function Shell({ me, actAs }: { me: Me; actAs: (id: number | null) => void }) {
           </NavLink>
         </nav>
         {p?.via_name ? (
-          <button className="acting" onClick={() => actAs(null)} title={`You are ${p.via_name}, acting as ${p.name}. Click to stop.`}>
-            👤 as <Avatar person={p} size={20} empty="none" />{p.name} ✕
+          <button className="acting" onClick={() => actAs(null)} aria-label={`Stop acting as ${p.name}`} title={`You are ${p.via_name}, acting as ${p.name}. Click to stop.`}>
+            {p.avatar_url ? <Avatar person={p} size={20} empty="none" /> : "👤"} as {p.name} ✕
           </button>
         ) : p?.role === "admin" && <ActAsPicker me={p} onPick={actAs} />}
         <NavLink to="/notifications" className="who" title={`${me.email} · notification settings`}>
@@ -95,7 +95,11 @@ function ActAsPicker({ me, onPick }: { me: Person; onPick: (id: number) => void 
   return (
     <div className="act-as">
       <button className="ghost" aria-label="Act as someone else" aria-expanded={open} title="Act as someone else"
-        onClick={() => setOpen(!open)}>👤</button>
+        onClick={() => setOpen(!open)}>
+        {me.avatar_url
+          ? <><Avatar person={me} size={22} empty="none" /><span className="act-as-sw" aria-hidden>⇄</span></>
+          : "👤"}
+      </button>
       {open && (
         <div className="act-as-menu" role="menu" aria-label="Act as">
           <span className="muted">Act as:</span>
