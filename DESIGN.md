@@ -236,3 +236,14 @@ template pointing at another service; every person the API returns carries
 `from_/to_avatar_url`, inbox items `actor_name`/`actor_avatar_url`, and an
 admin acting as someone `via_avatar_url`. The UI rings each picture in the
 person's colour and falls back to the colour dot when there's none or it fails.
+
+## Anyone's chores and logging (v0.16.0)
+
+A rule may have no person (an "Anyone" chore). Whoever marks it done is recorded as its assignee and
+earns its points; there is nothing to miss, cover or swap. It shows in
+everyone's "mine". Separately, a chore can be **logged** on a day
+(`POST /api/log`): an `add` override in a `log_…` group plus a `done`
+outcome, in one transaction; undoing the outcome removes the override too.
+Members log only themselves and only today; admins log anyone, any day up
+to today. Migration 10 rebuilds `rules` to drop NOT NULL, with foreign keys
+off around migrations (SQLite's documented procedure) and checked after.

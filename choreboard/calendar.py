@@ -48,11 +48,12 @@ class Pattern:
 
 @dataclass(frozen=True)
 class Rule:
-    """A chore for a person on a pattern, optionally bounded by start/end
-    (inclusive). Editable: history is keyed by occurrence, not by rule."""
+    """A chore for a person (None: anyone) on a pattern, optionally bounded
+    by start/end (inclusive). Editable: history is keyed by occurrence, not
+    by rule."""
     id: int
     chore_id: int
-    person_id: int
+    person_id: int | None
     pattern: Pattern
     due: dt.time | None = None              # end of the day's window: done by
     start: Date | None = None
@@ -122,7 +123,7 @@ class Occurrence:
     key: OccurrenceKey
     chore_id: int
     date: Date
-    person_id: int
+    person_id: int | None                   # None: anyone's to do
     due: dt.time | None
     rule_id: int | None
     # The person the schedule says, when an override changed it; else None.
@@ -157,7 +158,8 @@ def calendar(rules: Iterable[Rule], overrides: Iterable[Override], start: Date, 
     Several overrides on the same rule and date: the highest id (the latest)
     wins. An override aimed at a date its rule does not occur on is ignored --
     the API refuses to create one, so this only matters after a rule edit.
-    `person_id` narrows to whoever is on the hook after overrides; skipped
+    `person_id` narrows to whoever is on the hook after overrides, plus
+    anyone's (unassigned) occurrences; skipped
     occurrences are kept (flagged) unless `include_skipped` is False.
     """
     if end < start:
@@ -198,8 +200,8 @@ def calendar(rules: Iterable[Rule], overrides: Iterable[Override], start: Date, 
                               date=o.date, person_id=o.person_id, due=o.due, available=o.available, rule_id=None,
                               override_id=o.id, reason=o.reason, group_id=o.group_id))
 
-    if person_id is not None:
-        out = [x for x in out if x.person_id == person_id]
+    if person_id is not None:                # theirs, and anyone's (they could do it)
+        out = [x for x in out if x.person_id in (person_id, None)]
     if not include_skipped:
         out = [x for x in out if not x.skipped]
     # By due time, then start time; anything untimed last.
@@ -224,6 +226,8 @@ def plan_swap(a: Occurrence, b: Occurrence, group_id: str, reason: str) -> SwapP
         raise ValueError("only scheduled occurrences can be swapped")
     if a.key == b.key:
         raise ValueError("an occurrence can't be swapped with itself")
+    if a.person_id is None or b.person_id is None:
+        raise ValueError("an anyone's chore can't be swapped; give it to someone instead")
     if a.person_id == b.person_id:
         raise ValueError("both occurrences are already the same person's")
     if a.skipped or b.skipped:

@@ -3,7 +3,9 @@ import { useSearchParams } from "react-router-dom";
 import { api, timeWindow, type Chore, type Entry, type Person } from "../api";
 import { Avatar } from "../components/Avatar";
 import { ErrorNote } from "../components/ErrorNote";
+import { LogPanel } from "../components/LogPanel";
 import { OccurrencePanel } from "../components/OccurrencePanel";
+import { useIsAdmin } from "../me";
 import { addDays, addMonths, dayLabel, monthGrid, monthLabel, parse, today, weekStart } from "../dates";
 
 export type View = "agenda" | "week" | "month";
@@ -38,6 +40,14 @@ export function CalendarPage({ me }: { me: Person }) {
   const [people, setPeople] = useState<Person[]>([]);
   const [points, setPoints] = useState<Record<number, number>>({});
   const [open, setOpen] = useState<Entry | null>(null);
+  const [logDay, setLogDay] = useState<string | null>(null);
+  const admin = useIsAdmin();
+  /** Log a chore on this day? Members: today only; admins: any day so far. */
+  const canLog = (d: string) => d <= today() && (admin || d === today());
+  const logBtn = (d: string) => canLog(d) && !selecting && (
+    <button className="ghost logday" onClick={() => setLogDay(d)} aria-label={`Log a chore on ${dayLabel(d)}`}
+      title="Log a chore done this day (scheduled or not)">＋</button>
+  );
   const [error, setError] = useState<unknown>(null);
   // Bulk mode: click picks a chore, Ctrl/Cmd-click adds or drops one, Shift-
   // click picks everything between the last one picked and this one. The
@@ -188,7 +198,7 @@ export function CalendarPage({ me }: { me: Person }) {
         <ol className="days">
           {days.map((d) => (
             <li key={d} className={d === today() ? "day today" : "day"}>
-              <h2>{dayLabel(d)}</h2>
+              <h2>{dayLabel(d)} {logBtn(d)}</h2>
               {(byDay.get(d) ?? []).length === 0 ? <p className="muted">Nothing.</p> : (
                 <ul className="list">{(byDay.get(d) ?? []).map((e) => <li key={e.id}><Item e={e} ctx={ctx} /></li>)}</ul>
               )}
@@ -203,7 +213,7 @@ export function CalendarPage({ me }: { me: Person }) {
           {days.map((d) => (
             <div key={d} role="gridcell" aria-label={dayLabel(d)}
               className={`cell${d === today() ? " today" : ""}${view === "month" && d.slice(0, 7) !== anchor.slice(0, 7) ? " out" : ""}`}>
-              <div className="num">{view === "month" ? parse(d).getDate() : parse(d).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</div>
+              <div className="num">{view === "month" ? parse(d).getDate() : parse(d).toLocaleDateString(undefined, { month: "short", day: "numeric" })}{logBtn(d)}</div>
               {(byDay.get(d) ?? []).map((e) => <Item key={e.id} e={e} ctx={ctx} compact />)}
             </div>
           ))}
@@ -219,6 +229,10 @@ export function CalendarPage({ me }: { me: Person }) {
           onClear={() => { setSel(new Map()); setAnchorId(null); setBulkMsg(""); }} onLeave={leave} />
       )}
 
+      {logDay && (
+        <LogPanel date={logDay} me={me} admin={admin} chores={chores} people={people}
+          onClose={() => setLogDay(null)} onChanged={() => { setLogDay(null); load(); }} />
+      )}
       {open && (
         <OccurrencePanel entry={open} me={me} chores={chores} people={people}
           onClose={() => setOpen(null)} onChanged={() => { setOpen(null); load(); }} />
@@ -265,20 +279,24 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
   const doer = e.outcome?.done_by_id;
   const covered = !!e.outcome && (e.outcome.status === "covered" || e.outcome.status === "failed_covered")
     && doer != null && doer !== e.person_id;
-  const p = ctx.person(covered ? doer! : e.person_id);
+  // Anyone's: show whoever did it, once someone has.
+  const anyone = e.person_id === null;
+  const p = ctx.person(covered || (anyone && doer != null) ? doer! : e.person_id);
+  const pname = p?.name ?? (anyone ? "Anyone" : "?");
   const forWhom = covered ? ctx.person(e.person_id)?.name : null;
   const moved = e.scheduled_person_id != null;
   const cls = `occ${compact ? " chip" : ""}${e.skipped ? " skipped" : ""}${e.outcome ? ` st-${e.outcome.status}` : ""}${ctx.selected(e.id) ? " sel" : ""}`;
-  const state = e.skipped ? "Skipped" : e.outcome ? STATUS_LABEL[e.outcome.status] : e.pending_swap ? "Swap pending"
-    : e.group_id ? "Swapped" : "";
+  const logged = !!e.group_id?.startsWith("log_");
+  const state = e.skipped ? "Skipped" : e.outcome ? (logged ? "Logged" : STATUS_LABEL[e.outcome.status])
+    : e.pending_swap ? "Swap pending" : e.group_id ? "Swapped" : "";
   if (compact) {
     return (
       <button className={cls} onClick={(ev) => ctx.open(e, ev)} data-occ={e.id} aria-pressed={ctx.selected(e.id) || undefined}
-        aria-label={`${c?.title ?? "Chore"}, ${p?.name ?? "?"}${covered ? ` for ${forWhom}` : ""}${state ? `, ${state}` : ""}`}
-        title={`${c?.title ?? "Chore"} — ${p?.name}${timeWindow(e.available, e.due) ? `, ${timeWindow(e.available, e.due)}` : ""}${state ? ` (${state})` : ""}`}>
+        aria-label={`${c?.title ?? "Chore"}, ${pname}${covered ? ` for ${forWhom}` : ""}${state ? `, ${state}` : ""}`}
+        title={`${c?.title ?? "Chore"} — ${pname}${timeWindow(e.available, e.due) ? `, ${timeWindow(e.available, e.due)}` : ""}${state ? ` (${state})` : ""}`}>
         <span aria-hidden>{c?.icon || "•"}</span>
         <Avatar person={p} size={18} />
-        <span className="chipname">{p?.name}</span>
+        <span className="chipname">{pname}</span>
         {state && <span className="chipstate" aria-hidden>{e.outcome ? "✓" : e.skipped ? "–" : e.pending_swap ? "⇄?" : "⇄"}</span>}
       </button>
     );
@@ -289,11 +307,11 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
       <span className="grow">
         <strong>{c?.title ?? `Chore ${e.chore_id}`}</strong>
         <span className="muted block">
-          <Avatar person={p} size={18} /> {p?.name ?? "?"}
+          <Avatar person={p} size={18} /> {pname}{anyone && doer != null && " (was anyone's)"}
           {timeWindow(e.available, e.due) && ` · ${timeWindow(e.available, e.due)}`}
           {moved && ` · instead of ${ctx.person(e.scheduled_person_id)?.name}`}
           {covered && (e.outcome!.status === "covered" ? ` · covering for ${forWhom}` : ` · ${forWhom} missed it`)}
-          {e.source === "override" && !moved && !e.skipped && e.rule_id == null && " · extra"}
+          {e.source === "override" && !moved && !e.skipped && e.rule_id == null && !logged && " · extra"}
           {e.unscheduled && " · no longer scheduled"}
         </span>
       </span>

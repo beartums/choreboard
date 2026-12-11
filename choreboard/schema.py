@@ -245,6 +245,33 @@ MIGRATIONS: list[str] = [
     ALTER TABLE swap_requests ADD COLUMN via_id INTEGER REFERENCES people(id);
     ALTER TABLE events ADD COLUMN via_id INTEGER REFERENCES people(id);
     """,
+    # 10: a rule may have no person -- an "Anyone" chore, done by whoever gets
+    # to it. SQLite can't drop NOT NULL, so the table is rebuilt (migrate()
+    # turns foreign keys off around it, or dropping the old table would
+    # cascade into overrides).
+    """
+    CREATE TABLE rules_new (
+        id          INTEGER PRIMARY KEY,
+        chore_id    INTEGER NOT NULL REFERENCES chores(id),
+        person_id   INTEGER REFERENCES people(id),   -- NULL = anyone
+        weekdays    TEXT,
+        every_days  INTEGER,
+        anchor      TEXT,
+        on_date     TEXT,
+        due         TEXT,
+        start_date  TEXT,
+        end_date    TEXT,
+        created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        updated_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+        available   TEXT
+    );
+    INSERT INTO rules_new (id, chore_id, person_id, weekdays, every_days, anchor, on_date, due, start_date,
+                           end_date, created_at, updated_at, available)
+        SELECT id, chore_id, person_id, weekdays, every_days, anchor, on_date, due, start_date,
+               end_date, created_at, updated_at, available FROM rules;
+    DROP TABLE rules;
+    ALTER TABLE rules_new RENAME TO rules;
+    """,
 ]
 
 
@@ -262,6 +289,24 @@ def connect(path: str) -> sqlite3.Connection:
 
 def migrate(conn: sqlite3.Connection) -> int:
     version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version >= len(MIGRATIONS):
+        return len(MIGRATIONS)
+    # Off while migrating, so a table rebuild doesn't cascade (SQLite's
+    # documented procedure: it can't be changed inside a transaction), then
+    # checked and back on.
+    fks = conn.execute("PRAGMA foreign_keys").fetchone()[0]
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        _apply(conn, version)
+        bad = conn.execute("PRAGMA foreign_key_check").fetchall()
+        if bad:
+            raise sqlite3.IntegrityError(f"migration left broken references: {[tuple(r) for r in bad[:5]]}")
+    finally:
+        conn.execute(f"PRAGMA foreign_keys = {'ON' if fks else 'OFF'}")
+    return len(MIGRATIONS)
+
+
+def _apply(conn: sqlite3.Connection, version: int) -> None:
     for n, sql in enumerate(MIGRATIONS[version:], start=version + 1):
         # Statement by statement inside one transaction: executescript()
         # would commit on its own, so a failed migration could half-apply.
@@ -274,7 +319,6 @@ def migrate(conn: sqlite3.Connection) -> int:
         except Exception:
             conn.execute("ROLLBACK")
             raise
-    return len(MIGRATIONS)
 
 
 def _statements(sql: str) -> list[str]:

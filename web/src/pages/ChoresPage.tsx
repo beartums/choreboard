@@ -19,7 +19,7 @@ export function ChoresPage() {
   }, []);
   useEffect(load, [load]);
 
-  const name = (id: number) => people.find((p) => p.id === id)?.name ?? `#${id}`;
+  const name = (id: number | null) => id === null ? "Anyone" : people.find((p) => p.id === id)?.name ?? `#${id}`;
   const admin = useIsAdmin();
 
   return (
@@ -38,7 +38,7 @@ export function ChoresPage() {
                   <span className="grow">
                     <strong>{c.title}</strong> <span className="muted">{c.points} pt{c.points === 1 ? "" : "s"}</span>
                     {mine.length === 0
-                      ? <span className="muted block">Not scheduled</span>
+                      ? <span className="muted block">Not scheduled: log it on the calendar when it's done</span>
                       : mine.map((r) => <span key={r.id} className="muted block">{name(r.person_id)}: {describeRule(r)}</span>)}
                   </span>
                 </Link>
@@ -64,7 +64,7 @@ function NewChore() {
     setError(null);
     try {
       const c = await api.createChore({ title: title.trim(), icon: icon.trim(), points });
-      navigate(`/chores/${c.id}`);            // straight on to scheduling it
+      navigate(`/chores/${c.id}`);            // on to scheduling it (optional)
     } catch (err) {
       setError(err);
     }
@@ -78,7 +78,8 @@ function NewChore() {
         <label>Points<input type="number" min={0} value={points} onChange={(e) => setPoints(Number(e.target.value))} /></label>
       </div>
       <ErrorNote error={error} />
-      <div className="actions"><button type="submit" disabled={!title.trim()}>Add and schedule</button></div>
+      <div className="actions"><button type="submit" disabled={!title.trim()}>Add</button>
+        <span className="muted">Then give it a schedule, or don't: anyone can log it on the calendar when it's done.</span></div>
     </form>
   );
 }

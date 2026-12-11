@@ -15,7 +15,7 @@ import logging
 import secrets
 import sqlite3
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Iterator
 
 from . import notify, policy, settings
@@ -180,6 +180,10 @@ class Service:
               chore_id: int | None = None, date: dt.date | None = None, path: str | None = None) -> None:
         """Tell whoever wants to know. Never fails the action that caused it:
         the change has happened, and a broken notification must not undo it."""
+        if subjects is not None:
+            subjects = [p for p in subjects if p is not None]
+            if not subjects:
+                return
         try:
             with self._tx():
                 notify.emit(self.db, kind, actor_id=(actor or {}).get("id"), subjects=subjects, title=title,
@@ -310,11 +314,12 @@ class Service:
                 else self._all("SELECT * FROM rules ORDER BY id"))
         return [self._rule(r) for r in rows]
 
-    def _rule_values(self, chore_id: int, person_id: int, pattern: Pattern, due: dt.time | None,
+    def _rule_values(self, chore_id: int, person_id: int | None, pattern: Pattern, due: dt.time | None,
                      start: dt.date | None, end: dt.date | None,
                      available: dt.time | None = None) -> tuple[Any, ...]:
         self._chore(chore_id)
-        self._person(person_id)
+        if person_id is not None:               # None: anyone's
+            self._person(person_id)
         if start and end and end < start:
             raise Invalid("end is before start")
         if available and due and available >= due:
@@ -323,7 +328,7 @@ class Service:
         return (chore_id, person_id, wd, pattern.every_days, _iso(pattern.anchor), _iso(pattern.on),
                 _iso(due), _iso(start), _iso(end), _iso(available))
 
-    def create_rule(self, actor: dict[str, Any] | None, chore_id: int, person_id: int, pattern: Pattern, *,
+    def create_rule(self, actor: dict[str, Any] | None, chore_id: int, person_id: int | None, pattern: Pattern, *,
                     due: dt.time | None = None, start: dt.date | None = None,
                     end: dt.date | None = None, available: dt.time | None = None) -> Rule:
         self._check(actor, "rules.write")
@@ -335,7 +340,7 @@ class Service:
         self._schedule_note(actor, [rule.person_id], rule.chore_id, "added you to")
         return rule
 
-    def update_rule(self, actor: dict[str, Any] | None, rid: int, chore_id: int, person_id: int,
+    def update_rule(self, actor: dict[str, Any] | None, rid: int, chore_id: int, person_id: int | None,
                     pattern: Pattern, *, due: dt.time | None = None, start: dt.date | None = None,
                     end: dt.date | None = None, available: dt.time | None = None) -> Rule:
         """Edit in place. Past outcomes are keyed by occurrence and keep their
@@ -360,7 +365,8 @@ class Service:
         self.db.execute("DELETE FROM rules WHERE id = ?", (rid,))
         self._schedule_note(actor, [rule.person_id], rule.chore_id, "took you off")
 
-    def _schedule_note(self, actor: dict[str, Any] | None, people: list[int], chore_id: int, verb: str) -> None:
+    def _schedule_note(self, actor: dict[str, Any] | None, people: list[int | None], chore_id: int,
+                       verb: str) -> None:
         c = self._one("SELECT title, icon FROM chores WHERE id = ?", chore_id)
         title = f"{(c['icon'] + ' ') if c and c['icon'] else ''}{c['title'] if c else 'a chore'}"
         self._emit("schedule", actor, people, f"Schedule changed: {title}",
@@ -458,8 +464,9 @@ class Service:
         what, by = self._what(occ.chore_id, occ.date, occ.available, occ.due), self._actor_name(actor)
         why = f" Reason: {reason}" if reason else ""
         if occ.person_id != person_id:
+            was = "anyone's" if occ.person_id is None else f"{self._name(occ.person_id)}'s"
             self._emit("assigned", actor, [person_id], f"You've been given {what}",
-                       f"{by} gave you {what} (was {self._name(occ.person_id)}'s).{why}", occ.chore_id, occ.date)
+                       f"{by} gave you {what} (was {was}).{why}", occ.chore_id, occ.date)
             self._emit("unassigned", actor, [occ.person_id], f"{what} is no longer yours",
                        f"{by} gave your {what} to {self._name(person_id)}.{why}", occ.chore_id, occ.date)
         return self.occurrence(key)
@@ -582,7 +589,7 @@ class Service:
                 affected.add(o.person_id)
             if o.rule_id:
                 rr = self._one("SELECT person_id FROM rules WHERE id = ?", o.rule_id)
-                if rr:
+                if rr and rr["person_id"] is not None:
                     affected.add(rr["person_id"])
             notes.append(self._what(o.chore_id, o.date, o.available, o.due))
         with self._tx():
@@ -851,9 +858,21 @@ class Service:
             if admin:
                 can.append("unskip")
             return can, why
-        r = policy.reason(actor, "outcomes.write", status="done", assignee=o.person_id,
+        anyone = o.person_id is None
+        r = policy.reason(actor, "outcomes.write", status="done",
+                          assignee=(actor or {}).get("id") if anyone else o.person_id,
                           assignee_name=self._name(o.person_id), now=now, date=o.date, available=o.available, due=o.due)
         (can.append("done") if r is None else why.__setitem__("done", r))
+        if anyone:
+            # Done by whoever did it (admins can name someone else); nothing
+            # to miss, cover or swap. An admin can still give it to someone.
+            if admin:
+                can += ["done_by", "skipped"]
+                if o.rule_id is not None:
+                    can += ["give", "skip"]
+                if o.override_id is not None:
+                    can.append("undo_change")
+            return can, why
         swapped = bool(o.group_id and o.group_id.startswith("sw_"))
         if admin:
             can += ["skipped", "failed", "covered", "failed_covered"]
@@ -913,6 +932,20 @@ class Service:
         if status not in STATUSES:
             raise Invalid(f"status is one of {', '.join(STATUSES)}")
         occ = self.occurrence(key)
+        if occ.person_id is None:
+            # Anyone's: whoever did it is on the record as its assignee (so
+            # they may undo it), and earns its points. Nobody was on the hook,
+            # so there is nothing to miss or cover.
+            if status not in ("done", "skipped"):
+                raise Invalid("nobody was on the hook for this one: record who did it ('done'), or 'skipped'")
+            doer = (done_by if done_by is not None else (actor or {}).get("id")) if status == "done" \
+                else (actor or {}).get("id")
+            if doer is None:
+                raise Invalid("say who did it (done_by)")
+            if status == "done":
+                self._person(doer)
+            occ = replace(occ, person_id=doer)
+            done_by = None
         self._check(actor, "outcomes.write", status=status, assignee=occ.person_id,
                     assignee_name=self._name(occ.person_id), done_by=done_by, now=self.clock(),
                     date=occ.date, available=occ.available, due=occ.due)
@@ -975,6 +1008,43 @@ class Service:
             self._emit("missed", actor, [assignee], f"Missed: {what}",
                        f"{by} marked your {what} as missed.{cover}{pts}{why}", occ.chore_id, occ.date)
 
+    def log(self, actor: dict[str, Any] | None, chore_id: int, date: dt.date, person_id: int | None = None,
+            note: str = "") -> dict[str, Any]:
+        """Someone did a chore on a day, whether or not it was scheduled: an
+        extra occurrence for them on that day (override group 'log_...'),
+        recorded done, with its points -- in one transaction. Undoing the
+        outcome removes the occurrence too."""
+        person_id = person_id if person_id is not None else (actor or {}).get("id")
+        if person_id is None:
+            raise Invalid("say who did it")
+        today = self.clock().date()
+        if date > today:
+            raise Invalid("that day hasn't happened yet")
+        self._check(actor, "outcomes.log", person_id=person_id, date=date, today=today)
+        chore = self._chore(chore_id)
+        if not chore["active"]:
+            raise Invalid("that chore is retired")
+        self._person(person_id)
+        note = note.strip()
+        by = (actor or {}).get("id")
+        with self._tx():
+            oid_add = self._insert_override(
+                Override(0, chore_id, date, "add", person_id=person_id, group_id="log_" + uuid.uuid4().hex[:12],
+                         reason=note or "Logged"), actor)
+            cur = self.db.execute(
+                "INSERT INTO outcomes (chore_id, date, source, source_id, status, assignee_id, done_by_id, note,"
+                " recorded_by, via_id) VALUES (?, ?, 'add', ?, 'done', ?, ?, ?, ?, ?)",
+                (chore_id, date.isoformat(), oid_add, person_id, person_id, note, by, (actor or {}).get("via_id")))
+            oid = int(cur.lastrowid)
+            if chore["points"]:
+                self._ledger(person_id, chore["points"], "earned",
+                             f"{chore['title']} {date.isoformat()}" + (f": {note}" if note else ""), oid, by)
+        if person_id != by:
+            what = self._what(chore_id, date)
+            self._emit("done_by_other", actor, [person_id], f"Logged for you: {what}",
+                       f"{self._actor_name(actor)} logged that you did {what}.", chore_id, date)
+        return self.outcome(oid)
+
     def outcome(self, oid: int) -> dict[str, Any]:
         row = self._one("SELECT * FROM outcomes WHERE id = ?", oid)
         if row is None:
@@ -1002,6 +1072,10 @@ class Service:
             for e in self._all("SELECT * FROM ledger WHERE outcome_id = ? AND kind != 'reversal'", oid):
                 self._ledger(e["person_id"], -e["delta"], "reversal", f"undo: {note.strip()}", oid, by,
                              reverses=e["id"])
+            if out["source"] == "add":
+                # A logged chore exists only because it was logged: undoing
+                # the log takes it off the calendar too.
+                self.db.execute("DELETE FROM overrides WHERE id = ? AND group_id LIKE 'log_%'", (out["source_id"],))
         date = dt.date.fromisoformat(out["date"])
         what = self._what(out["chore_id"], date)
         people = [p for p in (out["assignee_id"], out["done_by_id"]) if p is not None]

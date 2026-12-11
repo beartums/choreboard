@@ -384,4 +384,16 @@ describe("bulk", () => {
     await waitFor(() => expect(within(bar).getByRole("status")).toHaveTextContent(/refused: Walk the dog .*: opens at 4 PM/));
     expect(s.calls.some((c) => /outcome$/.test(c.path))).toBe(false);
   });
+
+  it("logs a chore done today, and shows an anyone's chore as Anyone", async () => {
+    s.entries.push(entry(1, 0, { id: `7:${addDays(MON, 1)}:rule:99`, person_id: null, rule_id: 99 }));
+    show();
+    expect(await screen.findAllByRole("button", { name: /Walk the dog.*Anyone/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: /Log a chore on/ }));   // members: today only
+    const panel = await screen.findByRole("dialog", { name: "Log a chore" });
+    await userEvent.type(within(panel).getByLabelText("Note"), "after dinner");
+    await userEvent.click(within(panel).getByRole("button", { name: "Log it" }));
+    await waitFor(() => expect(s.calls.find((c) => c.path === "/api/log")?.body).toEqual(
+      { chore_id: 7, date: today(), person_id: 1, note: "after dinner" }));
+  });
 });

@@ -3,7 +3,8 @@
 Members (everyone signed in):
   - mark THEIR OWN chore done, and undo that, inside its window: from its
     start time (or the start of its day) until one hour after its due time
-    (or the end of its day);
+    (or the end of its day) -- an anyone's chore counts as theirs;
+  - log that they did any chore today (scheduled or not);
   - propose a swap of their own chore with someone else's, and approve,
     decline or cancel swap requests they're part of;
   - manage their own notification settings.
@@ -70,6 +71,13 @@ def reason(actor: dict[str, Any] | None, action: str, **ctx: Any) -> str | None:
                 return f"opens at {when}"
             if now > end:
                 return "the time for this has passed; ask an admin"
+        return None
+
+    if action == "outcomes.log":
+        if ctx.get("person_id") != me:
+            return "only an admin can log a chore for someone else"
+        if ctx.get("date") != ctx.get("today"):
+            return "you can log only today's; ask an admin for another day"
         return None
 
     if action == "swaps.propose":
