@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, timeWindow, type Chore, type Entry, type Person } from "../api";
 import { Avatar } from "../components/Avatar";
+import { ChoreIcon } from "../components/ChoreIcon";
 import { ErrorNote } from "../components/ErrorNote";
 import { LogPanel } from "../components/LogPanel";
 import { OccurrencePanel } from "../components/OccurrencePanel";
@@ -294,7 +295,7 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
       <button className={cls} onClick={(ev) => ctx.open(e, ev)} data-occ={e.id} aria-pressed={ctx.selected(e.id) || undefined}
         aria-label={`${c?.title ?? "Chore"}, ${pname}${covered ? ` for ${forWhom}` : ""}${state ? `, ${state}` : ""}`}
         title={`${c?.title ?? "Chore"} — ${pname}${timeWindow(e.available, e.due) ? `, ${timeWindow(e.available, e.due)}` : ""}${state ? ` (${state})` : ""}`}>
-        <span aria-hidden>{c?.icon || "•"}</span>
+        <ChoreIcon icon={c?.icon} bg={c?.icon_bg} className="chipicon" />
         <Avatar person={p} size={18} />
         <span className="chipname">{pname}</span>
         {state && <span className="chipstate" aria-hidden>{e.outcome ? "✓" : e.skipped ? "–" : e.pending_swap ? "⇄?" : "⇄"}</span>}
@@ -303,7 +304,7 @@ function Item({ e, ctx, compact }: { e: Entry; ctx: ItemCtx; compact?: boolean }
   }
   return (
     <button className={cls} onClick={(ev) => ctx.open(e, ev)} data-occ={e.id} aria-pressed={ctx.selected(e.id) || undefined}>
-      <span className="icon" aria-hidden>{c?.icon || "•"}</span>
+      <ChoreIcon icon={c?.icon} bg={c?.icon_bg} />
       <span className="grow">
         <strong>{c?.title ?? `Chore ${e.chore_id}`}</strong>
         <span className="muted block">

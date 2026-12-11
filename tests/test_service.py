@@ -255,6 +255,19 @@ def test_editing_a_chore(h):
         h.svc.update_chore(None, h.dog["id"], title="x")
 
 
+def test_chore_icon_background(h):
+    assert h.dog["icon_bg"] == "", "none by default"
+    for value, stored in (("mint", "mint"), ("#1A2b3C", "#1a2b3c"), (" Coral ", "coral"), ("", "")):
+        assert h.svc.update_chore(h.eric, h.dog["id"], icon_bg=value)["icon_bg"] == stored
+    c = h.svc.create_chore(h.eric, "Feed the cat", icon="🐈", icon_bg="lilac")
+    assert c["icon_bg"] == "lilac"
+    for bad in ("teal", "#12345", "#12345g", "red; x", "#1234567"):
+        with pytest.raises(Invalid):
+            h.svc.update_chore(h.eric, h.dog["id"], icon_bg=bad)
+    with pytest.raises(Invalid):
+        h.svc.create_chore(h.eric, "Bad", icon_bg="url(x)")
+
+
 def test_retiring_a_chore_hides_it_but_keeps_its_rules_and_history(h):
     h.svc.record(h.eric, key_on(h, MON), "done")
     h.svc.update_chore(h.eric, h.dog["id"], active=False)

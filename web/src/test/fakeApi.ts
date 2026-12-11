@@ -74,7 +74,7 @@ export function fakeApi(init: Partial<FakeState> = {}): FakeState {
     if (p === "/api/chores" && method === "GET") return json(200, s.chores.filter((x) => x.active));
     if (p === "/api/chores" && method === "POST") {
       if (!body.title) return json(400, { error: "title is required" });
-      const chore = { id: next++, description: "", icon: "", points: 0, active: 1, ...body };
+      const chore = { id: next++, description: "", icon: "", icon_bg: "", points: 0, active: 1, ...body };
       s.chores.push(chore);
       return json(201, chore);
     }

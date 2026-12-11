@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, describeRule, timeWindow, WEEKDAYS, type Chore, type Person, type Rule, type RuleInput } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { ChoreIcon } from "../components/ChoreIcon";
 import { IconPicker } from "../components/IconPicker";
 import { useIsAdmin } from "../me";
 import { ANYONE, isRotationRule, overlaps, planRotation, rotationOf, rotations, type Rotation, type RotationGroup } from "../rotation";
@@ -37,7 +38,7 @@ export function ChoreDetail() {
     return (
       <section>
         <Link to="/chores" className="back">← Chores</Link>
-        <h1>{chore.icon} {chore.title}</h1>
+        <h1>{chore.icon && <ChoreIcon icon={chore.icon} bg={chore.icon_bg} className="h1icon" />} {chore.title}</h1>
         <p className="muted">{chore.points} point{chore.points === 1 ? "" : "s"}{chore.description && ` · ${chore.description}`}</p>
         <ul className="list" aria-label="Schedule">
           {rules.map((r) => <li key={r.id} className="row"><strong>{who(r.person_id)}</strong> <span className="muted">{describeRule(r)}</span></li>)}
@@ -81,6 +82,7 @@ function ChoreForm({ chore, onSaved }: { chore: Chore; onSaved: () => void }) {
   const navigate = useNavigate();
   const [title, setTitle] = useState(chore.title);
   const [icon, setIcon] = useState(chore.icon);
+  const [iconBg, setIconBg] = useState(chore.icon_bg ?? "");
   const [points, setPoints] = useState(chore.points);
   const [description, setDescription] = useState(chore.description);
   const [error, setError] = useState<unknown>(null);
@@ -90,7 +92,7 @@ function ChoreForm({ chore, onSaved }: { chore: Chore; onSaved: () => void }) {
     e.preventDefault();
     setError(null); setSaved(false);
     try {
-      await api.updateChore(chore.id, { title: title.trim(), icon: icon.trim(), points, description });
+      await api.updateChore(chore.id, { title: title.trim(), icon: icon.trim(), icon_bg: iconBg, points, description });
       setSaved(true);
       onSaved();
     } catch (err) {
@@ -112,7 +114,7 @@ function ChoreForm({ chore, onSaved }: { chore: Chore; onSaved: () => void }) {
     <form onSubmit={submit} className="card stack" aria-label="Chore details">
       <div className="grid3">
         <label>Chore<input value={title} onChange={(e) => setTitle(e.target.value)} required /></label>
-        <IconPicker value={icon} onChange={setIcon} />
+        <IconPicker value={icon} onChange={setIcon} bg={iconBg} onBgChange={setIconBg} />
         <label>Points<input type="number" min={0} value={points} onChange={(e) => setPoints(Number(e.target.value))} /></label>
       </div>
       <label>Notes<textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={2} /></label>

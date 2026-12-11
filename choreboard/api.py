@@ -46,6 +46,7 @@ class ChoreIn(BaseModel):
     points: int = Field(0, ge=0)
     description: str = ""
     icon: str = ""
+    icon_bg: str = ""
 
 
 class ChorePatch(BaseModel):
@@ -53,6 +54,7 @@ class ChorePatch(BaseModel):
     points: int | None = Field(None, ge=0)
     description: str | None = None
     icon: str | None = None
+    icon_bg: str | None = None
     active: bool | None = None
 
 
@@ -325,7 +327,8 @@ def create_app(settings: Settings | None = None, verifier: PomeriumVerifier | No
 
     @app.post("/api/chores", status_code=201)
     def create_chore(body: ChoreIn, a: dict = Depends(actor)) -> dict[str, Any]:
-        return svc.create_chore(a, body.title, points=body.points, description=body.description, icon=body.icon)
+        return svc.create_chore(a, body.title, points=body.points, description=body.description, icon=body.icon,
+                                icon_bg=body.icon_bg)
 
     @app.patch("/api/chores/{cid}")
     def update_chore(cid: int, body: ChorePatch, a: dict = Depends(actor)) -> dict[str, Any]:

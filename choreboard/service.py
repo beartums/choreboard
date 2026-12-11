@@ -54,6 +54,20 @@ class Forbidden(Error):
     status = 403
 
 
+# A chore icon's background: one of the people palette's names (styled in the
+# web app for both themes) or a #rrggbb of the admin's own choosing.
+ICON_BG_NAMES = ("coral", "mint", "butter", "sky", "rose", "leaf", "lilac", "sand")
+
+
+def check_icon_bg(value: Any) -> str:
+    v = str(value or "").strip().lower()
+    if v == "" or v in ICON_BG_NAMES:
+        return v
+    if len(v) == 7 and v[0] == "#" and all(ch in "0123456789abcdef" for ch in v[1:]):
+        return v
+    raise Invalid("icon background is a palette colour or #rrggbb")
+
+
 class PendingSwap(Conflict):
     """An admin's change to a day in a pending swap, without saying how to
     settle it. The UI asks: approve it, or decline it, then do this."""
@@ -253,14 +267,15 @@ class Service:
         return [with_avatar(dict(r)) for r in self._all("SELECT * FROM people WHERE active = 1 ORDER BY id")]
 
     def create_chore(self, actor: dict[str, Any] | None, title: str, *, points: int = 0,
-                     description: str = "", icon: str = "") -> dict[str, Any]:
+                     description: str = "", icon: str = "", icon_bg: str = "") -> dict[str, Any]:
         self._check(actor, "chores.write")
         if not title.strip():
             raise Invalid("title is required")
         if points < 0:
             raise Invalid("points can't be negative")
-        cur = self.db.execute("INSERT INTO chores (title, points, description, icon) VALUES (?, ?, ?, ?)",
-                              (title.strip(), points, description, icon))
+        icon_bg = check_icon_bg(icon_bg)
+        cur = self.db.execute("INSERT INTO chores (title, points, description, icon, icon_bg) VALUES (?, ?, ?, ?, ?)",
+                              (title.strip(), points, description, icon, icon_bg))
         chore = self._chore(cur.lastrowid)
         self._emit("new_chore", actor, None, f"New chore: {(icon + ' ') if icon else ''}{chore['title']}",
                    f"{self._actor_name(actor)} added {(icon + ' ') if icon else ''}{chore['title']}"
@@ -268,17 +283,19 @@ class Service:
         return chore
 
     def update_chore(self, actor: dict[str, Any] | None, cid: int, **fields: Any) -> dict[str, Any]:
-        """Change title, description, icon, points or active. Points already
+        """Change title, description, icon, icon_bg, points or active. Points already
         earned are in the ledger and don't change."""
         self._check(actor, "chores.write")
         self._chore(cid)
-        bad = set(fields) - {"title", "description", "icon", "points", "active"}
+        bad = set(fields) - {"title", "description", "icon", "icon_bg", "points", "active"}
         if bad:
             raise Invalid(f"can't change {', '.join(sorted(bad))}")
         if "points" in fields and (not isinstance(fields["points"], int) or fields["points"] < 0):
             raise Invalid("points is a whole number, 0 or more")
         if "title" in fields and not str(fields["title"]).strip():
             raise Invalid("title can't be empty")
+        if "icon_bg" in fields:
+            fields["icon_bg"] = check_icon_bg(fields["icon_bg"])
         if "active" in fields:
             fields["active"] = 1 if fields["active"] else 0
         if fields:
