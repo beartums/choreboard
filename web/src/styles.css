@@ -259,3 +259,18 @@ a.button.ghost { background: transparent; color: var(--accent); }
 .logday { padding: 0 .35rem; margin-left: .25rem; font-size: .85rem; line-height: 1.2; min-height: 0; opacity: .45; }
 .day:hover .logday, .cell:hover .logday, .logday:focus-visible { opacity: 1; }
 .num .logday { float: right; }
+
+/* Chore icon on its background colour (icon_bg): a rounded tile. */
+.iconbg { display: inline-flex; align-items: center; justify-content: center; border-radius: 22%; flex: none; }
+.icon.iconbg { width: 2rem; height: 2rem; font-size: 1.2rem; }
+.chipicon.iconbg { width: 1.15rem; height: 1.15rem; font-size: .75rem; border-radius: 4px; }
+.h1icon.iconbg { width: 2.1rem; height: 2.1rem; font-size: 1.25rem; vertical-align: middle; }
+.iconbtn-face.iconbg { width: 1.8rem; height: 1.8rem; font-size: 1.1rem; margin: -.2rem -.3rem; }
+.iconpop .bgrow { margin-bottom: .5rem; }
+.bgswatches { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.bgswatch { width: 1.6rem; height: 1.6rem; padding: 0; border-radius: 22%; border: 2px solid var(--line); cursor: pointer; position: relative; }
+.bgswatch.none { background: linear-gradient(135deg, transparent 45%, var(--muted) 45% 55%, transparent 55%), var(--bg); }
+.bgswatch[aria-pressed="true"], .bgswatch.custom.on { border-color: var(--fg); box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+.bgswatch.custom { background: conic-gradient(#ff6b6b, #ffce30, #1dd1a1, #3e7cb1, #a98be8, #e85a8f, #ff6b6b); display: inline-block; }
+.bgswatch.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+.iconsearch { width: 100%; margin-bottom: .5rem; }

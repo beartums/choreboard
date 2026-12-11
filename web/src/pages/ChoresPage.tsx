@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, describeRule, type Chore, type Person, type Rule } from "../api";
 import { ErrorNote } from "../components/ErrorNote";
+import { ChoreIcon } from "../components/ChoreIcon";
 import { IconPicker } from "../components/IconPicker";
 import { useIsAdmin } from "../me";
 
@@ -34,7 +35,7 @@ export function ChoresPage() {
             return (
               <li key={c.id}>
                 <Link to={`/chores/${c.id}`} className="row link">
-                  <span className="icon" aria-hidden>{c.icon || "•"}</span>
+                  <ChoreIcon icon={c.icon} bg={c.icon_bg} />
                   <span className="grow">
                     <strong>{c.title}</strong> <span className="muted">{c.points} pt{c.points === 1 ? "" : "s"}</span>
                     {mine.length === 0
@@ -56,6 +57,7 @@ function NewChore() {
   const navigate = useNavigate();
   const [title, setTitle] = useState("");
   const [icon, setIcon] = useState("");
+  const [iconBg, setIconBg] = useState("");
   const [points, setPoints] = useState(1);
   const [error, setError] = useState<unknown>(null);
 
@@ -63,7 +65,7 @@ function NewChore() {
     e.preventDefault();
     setError(null);
     try {
-      const c = await api.createChore({ title: title.trim(), icon: icon.trim(), points });
+      const c = await api.createChore({ title: title.trim(), icon: icon.trim(), icon_bg: iconBg, points });
       navigate(`/chores/${c.id}`);            // on to scheduling it (optional)
     } catch (err) {
       setError(err);
@@ -74,7 +76,7 @@ function NewChore() {
     <form onSubmit={submit} className="card stack" aria-label="Add a chore">
       <div className="grid3">
         <label>Chore<input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Walk the dog" /></label>
-        <IconPicker value={icon} onChange={setIcon} />
+        <IconPicker value={icon} onChange={setIcon} bg={iconBg} onBgChange={setIconBg} />
         <label>Points<input type="number" min={0} value={points} onChange={(e) => setPoints(Number(e.target.value))} /></label>
       </div>
       <ErrorNote error={error} />

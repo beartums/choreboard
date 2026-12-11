@@ -272,6 +272,11 @@ MIGRATIONS: list[str] = [
     DROP TABLE rules;
     ALTER TABLE rules_new RENAME TO rules;
     """,
+    # 11: a chore icon's background: a palette name (the people colours) or
+    # #rrggbb; '' = none.
+    """
+    ALTER TABLE chores ADD COLUMN icon_bg TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 

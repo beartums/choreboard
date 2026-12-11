@@ -133,6 +133,34 @@ describe("chore icon", () => {
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(s.chores[0].icon).toBe("🐕‍🦺"));
   });
+
+  it("sets a background colour, and shows it on the chores list", async () => {
+    const s = fakeApi({ chores: [{ id: 7, title: "Walk the dog", description: "", icon: "🐕", points: 3, active: 1 }] });
+    renderAt("/chores/7");
+    const form = await screen.findByRole("form", { name: "Chore details" });
+    await userEvent.click(within(form).getByRole("button", { name: "Choose an icon" }));
+    const mint = within(form).getByRole("button", { name: "mint" });
+    await userEvent.click(mint);
+    expect(mint).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(s.chores[0].icon_bg).toBe("mint"));
+
+    await userEvent.click(within(form).getByRole("button", { name: "Choose an icon" }));   // Save closed it
+    await userEvent.click(within(form).getByRole("button", { name: "No background" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(s.chores[0].icon_bg).toBe(""));
+  });
+
+  it("searches every emoji, not only the curated ones", async () => {
+    const s = fakeApi({ chores: [{ id: 7, title: "Feed the fish", description: "", icon: "", points: 1, active: 1 }] });
+    renderAt("/chores/7");
+    const form = await screen.findByRole("form", { name: "Chore details" });
+    await userEvent.click(within(form).getByRole("button", { name: "Choose an icon" }));
+    await userEvent.type(within(form).getByLabelText("Search all emoji"), "tropical");
+    await userEvent.click(await within(form).findByRole("option", { name: "tropical fish" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(s.chores[0].icon).toBe("🐠"));
+  });
 });
 
 describe("rotation dates", () => {

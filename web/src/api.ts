@@ -46,6 +46,8 @@ export interface Chore {
   title: string;
   description: string;
   icon: string;
+  /** Palette name (coral, mint, ...) or #rrggbb; "" = none. */
+  icon_bg?: string;
   points: number;
   active: number;
 }
@@ -266,7 +268,7 @@ export const api = {
     call<Person>("PATCH", `/api/people/${id}`, p),
 
   chores: () => call<Chore[]>("GET", "/api/chores"),
-  createChore: (c: { title: string; points?: number; description?: string; icon?: string }) =>
+  createChore: (c: { title: string; points?: number; description?: string; icon?: string; icon_bg?: string }) =>
     call<Chore>("POST", "/api/chores", c),
   updateChore: (id: number, c: Partial<Omit<Chore, "id" | "active">> & { active?: boolean }) =>
     call<Chore>("PATCH", `/api/chores/${id}`, c),
