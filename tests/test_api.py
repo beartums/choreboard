@@ -387,3 +387,16 @@ def test_avatar_url_in_every_person_payload(client, home, monkeypatch):
     view = client.get(f"/api/swap-requests/{rid}", headers=E).json()
     assert view["from_avatar_url"] is None and view["to_avatar_url"] is None
     assert client.get("/api/me/inbox", headers=E).json()["items"][0]["actor_avatar_url"] is None
+
+
+def test_anyone_rule_and_log_over_http(client, home):
+    E, T = home["E"], as_("tucker@example.com")
+    trash = client.post("/api/chores", json={"title": "Trash", "points": 2}, headers=E).json()
+    r = client.post("/api/rules", json={"chore_id": trash["id"], "person_id": None, "weekdays": [7]}, headers=E)
+    assert r.status_code == 201 and r.json()["person_id"] is None
+    # Today (the fixed clock) is Sunday 2026-10-18: members may log their own.
+    r = client.post("/api/log", json={"chore_id": home["dog"]["id"], "date": "2026-10-18"}, headers=T)
+    assert r.status_code == 201, r.text
+    assert r.json()["done_by_id"] == home["ids"]["tucker"]
+    r = client.post("/api/log", json={"chore_id": home["dog"]["id"], "date": "2026-10-17"}, headers=T)
+    assert r.status_code == 403

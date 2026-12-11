@@ -6,7 +6,7 @@ import { Avatar } from "./Avatar";
 import { ErrorNote } from "./ErrorNote";
 import { SwapPicker, type Candidate } from "./SwapPicker";
 
-type Mode = null | "covered" | "failed" | "failed_covered" | "give" | "propose_give" | "skip" | "swap" | "propose_swap"
+type Mode = null | "done_by" | "covered" | "failed" | "failed_covered" | "give" | "propose_give" | "skip" | "swap" | "propose_swap"
   | "undo" | "request_undo";
 
 /** Everything you can do to one occurrence: record what happened, or plan a
@@ -21,7 +21,8 @@ export function OccurrencePanel({ entry, chores, people, onClose, onChanged }: {
   // An admin's change hit a pending swap: ask how to settle it, then retry.
   const [settle, setSettle] = useState<{ req: PendingRequest; retry: (how: Settle) => Promise<unknown> } | null>(null);
   const chore = chores.find((c) => c.id === entry.chore_id);
-  const name = (id: number | null) => people.find((p) => p.id === id)?.name ?? "?";
+  const name = (id: number | null) => people.find((p) => p.id === id)?.name ?? (id === null ? "Anyone" : "?");
+  const logged = !!entry.group_id?.startsWith("log_");
   const others = people.filter((p) => p.id !== entry.person_id);
 
   useEffect(() => {
@@ -65,7 +66,8 @@ export function OccurrencePanel({ entry, chores, people, onClose, onChanged }: {
         </p>
         {entry.unscheduled && <p className="note">This day is no longer on the schedule (its rotation changed or now
           starts later), but what was recorded is kept.</p>}
-        {entry.reason && <p className="note">{entry.group_id ? "Swap" : "Change"}: {entry.reason}</p>}
+        {entry.person_id === null && !entry.outcome && <p className="note">Anyone's: whoever does it gets the points.</p>}
+        {entry.reason && <p className="note">{logged ? "Logged" : entry.group_id ? "Swap" : "Change"}: {entry.reason}</p>}
 
         {ps && (
           <div className="note stack">
@@ -89,13 +91,18 @@ export function OccurrencePanel({ entry, chores, people, onClose, onChanged }: {
         {entry.skipped && <p>Skipped for this date.</p>}
 
         {mode === null ? (
-          <ActionBar can={(a) => can(a) && (entry.outcome ? a === "undo" : entry.skipped ? a === "unskip" : a !== "undo" && a !== "unskip")}
+          <ActionBar can={(a) => can(a) && (entry.outcome ? a === "undo" : entry.skipped ? a === "unskip" : a !== "undo" && a !== "unskip")
+            // Anyone's has no one to cover for: "someone else did it" is just done, by them.
+            && (entry.person_id === null ? a !== "covered" && a !== "failed" && a !== "failed_covered" : a !== "done_by")}
             why={why} pending={!!ps} onPick={(a) => {
             if (a === "done") recordDone();
             else if (a === "skipped") recordNotNeeded();
             else if (a === "unskip" || a === "undo_swap" || a === "undo_change") undoChange();
             else setMode(a as Mode);
           }} />
+        ) : mode === "done_by" ? (
+          <GiveForm others={people} label="Who did it" submit="Mark done"
+            onSubmit={(pid) => run(() => api.record(entry.id, { status: "done", done_by: pid }))} onCancel={() => setMode(null)} />
         ) : mode === "undo" ? (
           <ReasonForm label="Why undo it?" submit="Undo" onSubmit={(note) => run(() => api.undo(entry.outcome!.id, note))} onCancel={() => setMode(null)} />
         ) : mode === "covered" || mode === "failed" || mode === "failed_covered" ? (
@@ -141,6 +148,7 @@ export function OccurrencePanel({ entry, chores, people, onClose, onChanged }: {
 const ICONS: [string, string, string][] = [
   ["done", "✓", "Mark done"],
   ["covered", "✓⁺", "Someone else did it"],
+  ["done_by", "✓⁺", "Someone else did it"],
   ["propose_swap", "⇄", "Ask to swap"],
   ["swap", "⇄", "Swap"],
   ["give", "⇄⁺", "Give to someone"],
@@ -257,23 +265,24 @@ function OutcomeForm({ status, points, others, assignee, onSubmit, onCancel }: {
   );
 }
 
-function GiveForm({ others, proposal, onSubmit, onCancel }: {
-  others: Person[]; proposal?: boolean; onSubmit: (pid: number, r: string) => void; onCancel: () => void;
+function GiveForm({ others, proposal, label, submit, onSubmit, onCancel }: {
+  others: Person[]; proposal?: boolean; label?: string; submit?: string;
+  onSubmit: (pid: number, r: string) => void; onCancel: () => void;
 }) {
   const [pid, setPid] = useState<number | "">(others[0]?.id ?? "");
   const [reason, setReason] = useState("");
   return (
     <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); if (pid !== "") onSubmit(pid, reason.trim()); }}>
-      <label>{proposal ? "Ask" : "Give it to"}
+      <label>{label ?? (proposal ? "Ask" : "Give it to")}
         <select value={pid} onChange={(e) => setPid(Number(e.target.value))}>
           {others.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
-      <label>Why<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={proposal ? "" : "optional"}
-        required={proposal} /></label>
+      {!submit && <label>Why<input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={proposal ? "" : "optional"}
+        required={proposal} /></label>}
       {proposal && <p className="muted">They'll be asked to accept; it stays yours until they do.</p>}
       <div className="actions">
-        <button type="submit" disabled={pid === "" || (proposal && !reason.trim())}>{proposal ? "Ask them" : "Give it"}</button>
+        <button type="submit" disabled={pid === "" || (proposal && !reason.trim())}>{submit ?? (proposal ? "Ask them" : "Give it")}</button>
         <button type="button" className="ghost" onClick={onCancel}>Back</button>
       </div>
     </form>

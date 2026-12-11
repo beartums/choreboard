@@ -60,7 +60,7 @@ class RuleIn(BaseModel):
     """Exactly one of: weekdays (ISO, 1 = Monday ... 7 = Sunday);
     every_days + anchor; on."""
     chore_id: int
-    person_id: int
+    person_id: int | None = Field(None, description="None: anyone's -- whoever does it")
     weekdays: list[Weekday] | None = None
     every_days: int | None = None
     anchor: dt.date | None = None
@@ -124,6 +124,13 @@ class OutcomeIn(BaseModel):
     note: str = ""
     done_by: int | None = None
     deduct: int | None = Field(None, ge=0)
+
+
+class LogIn(BaseModel):
+    chore_id: int
+    date: dt.date
+    person_id: int | None = Field(None, description="who did it; default: the caller")
+    note: str = ""
 
 
 class Note(BaseModel):
@@ -425,6 +432,11 @@ def create_app(settings: Settings | None = None, verifier: PomeriumVerifier | No
     @app.post("/api/occurrences/{key}/outcome", status_code=201)
     def record(key: str, body: OutcomeIn, a: dict = Depends(actor)) -> dict[str, Any]:
         return svc.record(a, parse_key(key), body.status, note=body.note, done_by=body.done_by, deduct=body.deduct)
+
+    @app.post("/api/log", status_code=201)
+    def log_chore(body: LogIn, a: dict = Depends(actor)) -> dict[str, Any]:
+        """Someone did a chore on a day, scheduled or not: added and marked done at once."""
+        return svc.log(a, body.chore_id, body.date, body.person_id, body.note)
 
     @app.post("/api/outcomes/{oid}/undo")
     def undo(oid: int, body: Note, a: dict = Depends(actor)) -> dict[str, Any]:

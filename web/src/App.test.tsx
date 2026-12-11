@@ -82,7 +82,7 @@ describe("chores", () => {
     renderAt("/chores");
     const add = await screen.findByRole("form", { name: "Add a chore" });
     await userEvent.type(within(add).getByLabelText("Chore"), "Walk the dog");
-    await userEvent.click(within(add).getByRole("button", { name: "Add and schedule" }));
+    await userEvent.click(within(add).getByRole("button", { name: "Add" }));
     expect(await screen.findByRole("heading", { name: "Weekly rotation" })).toBeInTheDocument();
     expect(s.chores[0]).toMatchObject({ title: "Walk the dog", points: 1 });
   });

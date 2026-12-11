@@ -6,8 +6,12 @@
 // recorded outcomes are keyed by -- survive.
 import type { Rule, RuleInput, Weekday } from "./api";
 
-/** day (ISO 1-7) -> person id, or absent for nobody. */
+/** day (ISO 1-7) -> person id (ANYONE: whoever does it), or absent for nobody. */
 export type Rotation = Partial<Record<Weekday, number>>;
+
+/** A rotation day that's anyone's (a rule with no person). */
+export const ANYONE = 0;
+const pidOf = (r: Rule) => r.person_id ?? ANYONE;
 
 export interface RotationGroup {
   key: string;
@@ -38,7 +42,7 @@ export function rotations(rules: Rule[]): RotationGroup[] {
 export function rotationOf(rules: Rule[]): Rotation {
   const out: Rotation = {};
   for (const r of rules.filter(isRotationRule)) {
-    for (const d of r.weekdays!) out[d] = r.person_id;
+    for (const d of r.weekdays!) out[d] = pidOf(r);
   }
   return out;
 }
@@ -65,9 +69,9 @@ export function planRotation(choreId: number, rules: Rule[], want: Rotation, due
   const plan: RotationPlan = { create: [], update: [], remove: [] };
   const used = new Set<number>();
   for (const [pid, wd] of days) {
-    const rule: RuleInput = { chore_id: choreId, person_id: pid, weekdays: wd, every_days: null, anchor: null,
+    const rule: RuleInput = { chore_id: choreId, person_id: pid === ANYONE ? null : pid, weekdays: wd, every_days: null, anchor: null,
                               on: null, available, due, start, end };
-    const existing = current.find((r) => r.person_id === pid && !used.has(r.id));
+    const existing = current.find((r) => pidOf(r) === pid && !used.has(r.id));
     if (existing) {
       used.add(existing.id);
       const same = existing.due === due && (existing.available ?? null) === available

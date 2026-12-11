@@ -254,3 +254,8 @@ a.button.ghost { background: transparent; color: var(--accent); }
   box-shadow: 0 6px 24px rgba(0,0,0,.3); }
 .avatar-peek img { width: 168px; height: 168px; border-radius: 50%; object-fit: cover; display: block; }
 .avatar-peek-name { font-size: .8rem; color: var(--fg); }
+
+/* ＋ beside a day: log a chore done that day. Faint until the day is hovered. */
+.logday { padding: 0 .35rem; margin-left: .25rem; font-size: .85rem; line-height: 1.2; min-height: 0; opacity: .45; }
+.day:hover .logday, .cell:hover .logday, .logday:focus-visible { opacity: 1; }
+.num .logday { float: right; }

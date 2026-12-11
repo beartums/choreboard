@@ -123,7 +123,7 @@ export function fakeApi(init: Partial<FakeState> = {}): FakeState {
       if (occ[2] === "outcome") {
         if (["failed", "covered", "failed_covered"].includes(body.status) && !body.note)
           return json(400, { error: `'${body.status}' needs a note saying why` });
-        e.outcome = { id: next++, status: body.status, assignee_id: e.person_id, done_by_id: body.done_by ?? e.person_id,
+        e.outcome = { id: next++, status: body.status, assignee_id: e.person_id ?? body.done_by ?? 1, done_by_id: body.done_by ?? e.person_id,
                       note: body.note ?? "", recorded_by: 1, recorded_at: "now" };
         return json(201, e.outcome);
       }
@@ -151,10 +151,20 @@ export function fakeApi(init: Partial<FakeState> = {}): FakeState {
       if (r) Object.assign(r, { status: { approve: "approved", decline: "declined", cancel: "cancelled" }[ans[2]], can: [] });
       return json(200, r ?? {});
     }
+    if (p === "/api/log" && method === "POST") {
+      const id = next++;
+      const outcome = { id: next++, status: "done" as const, assignee_id: body.person_id, done_by_id: body.person_id,
+                        note: body.note ?? "", recorded_by: body.person_id, recorded_at: "now" };
+      s.entries.push({ id: `${body.chore_id}:${body.date}:add:${id}`, chore_id: body.chore_id, date: body.date,
+                       person_id: body.person_id, available: null, due: null, source: "override", rule_id: null,
+                       scheduled_person_id: null, override_id: id, skipped: false, reason: body.note || "Logged",
+                       group_id: `log_${id}`, outcome });
+      return json(201, outcome);
+    }
     if (p === "/api/swap-requests/give" && method === "POST") {
       const e = s.entries.find((x) => x.id === body.key)!;
       const id = next++;
-      e.pending_swap = { id, from_person: e.person_id, to_person: body.person_id, with: e.id, reason: body.reason,
+      e.pending_swap = { id, from_person: e.person_id!, to_person: body.person_id, with: e.id, reason: body.reason,
                          side: "from", kind: "give" };
       return json(201, { id });
     }

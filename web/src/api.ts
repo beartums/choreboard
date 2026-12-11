@@ -56,7 +56,7 @@ export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 export interface Rule {
   id: number;
   chore_id: number;
-  person_id: number;
+  person_id: number | null;        // null: anyone's -- whoever does it
   weekdays: Weekday[] | null;
   every_days: number | null;
   anchor: string | null;
@@ -88,7 +88,7 @@ export interface Entry {
   id: string;                      // occurrence id: chore:YYYY-MM-DD:rule|add:n
   chore_id: number;
   date: string;
-  person_id: number;
+  person_id: number | null;        // null: anyone's
   available: string | null;
   due: string | null;
   source: "rule" | "override";
@@ -291,6 +291,9 @@ export const api = {
   cancelSwap: (id: number) => call<{ status: string }>("POST", `/api/swap-requests/${id}/cancel`),
   removeOverride: (groupOrId: string | number) =>
     call<{ removed: number }>("DELETE", `/api/overrides/${groupOrId}`),
+  /** Someone did a chore on a day (scheduled or not): added and marked done at once. */
+  logChore: (b: { chore_id: number; date: string; person_id?: number; note?: string }) =>
+    call<Outcome>("POST", "/api/log", b),
   record: (key: string, b: { status: Status; note?: string; done_by?: number; deduct?: number }) =>
     call<Outcome>("POST", `/api/occurrences/${key}/outcome`, b),
   undo: (outcomeId: number, note: string) => call<Outcome>("POST", `/api/outcomes/${outcomeId}/undo`, { note }),

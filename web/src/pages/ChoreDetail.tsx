@@ -4,7 +4,7 @@ import { api, describeRule, timeWindow, WEEKDAYS, type Chore, type Person, type 
 import { ErrorNote } from "../components/ErrorNote";
 import { IconPicker } from "../components/IconPicker";
 import { useIsAdmin } from "../me";
-import { isRotationRule, overlaps, planRotation, rotationOf, rotations, type Rotation, type RotationGroup } from "../rotation";
+import { ANYONE, isRotationRule, overlaps, planRotation, rotationOf, rotations, type Rotation, type RotationGroup } from "../rotation";
 import { addDays } from "../dates";
 
 /** One chore: its details, its weekly rotation, and any other rules. */
@@ -33,7 +33,7 @@ export function ChoreDetail() {
 
   if (!admin) {
     // Members see the schedule; changing it is an admin's job.
-    const who = (id: number) => people.find((p) => p.id === id)?.name ?? `#${id}`;
+    const who = (id: number | null) => id === null ? "Anyone" : people.find((p) => p.id === id)?.name ?? `#${id}`;
     return (
       <section>
         <Link to="/chores" className="back">← Chores</Link>
@@ -52,7 +52,8 @@ export function ChoreDetail() {
       <Link to="/chores" className="back">← Chores</Link>
       <ChoreForm chore={chore} onSaved={load} />
       <h2>Weekly rotation</h2>
-      <p className="muted">Who does it on each day of the week. Leave a day empty if nobody does. Give a rotation a
+      <p className="muted">Who does it on each day of the week: "Anyone" means whoever gets to it (they get the
+        points). Leave a day empty if nobody does. Give a rotation a
         start date to have it take over from then; add another for a different stretch (summer, a new term).</p>
       {groups.map((g) => <RotationEditor key={g.key} chore={chore} group={g} people={people} onSaved={load}
         others={groups.filter((o) => o.key !== g.key)} />)}
@@ -191,6 +192,7 @@ function RotationEditor({ chore, group, people, onSaved, isNew, onCancel, others
             <select aria-label={short} value={want[iso] ?? ""}
               onChange={(e) => setWant({ ...want, [iso]: e.target.value ? Number(e.target.value) : undefined })}>
               <option value="">—</option>
+              <option value={ANYONE}>Anyone</option>
               {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
@@ -234,7 +236,7 @@ function RotationEditor({ chore, group, people, onSaved, isNew, onCancel, others
 function RuleRow({ rule, people, onChanged }: { rule: Rule; people: Person[]; onChanged: () => void }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<unknown>(null);
-  const who = people.find((p) => p.id === rule.person_id)?.name ?? `#${rule.person_id}`;
+  const who = rule.person_id === null ? "Anyone" : people.find((p) => p.id === rule.person_id)?.name ?? `#${rule.person_id}`;
 
   async function remove() {
     if (!confirm(`Delete this schedule for ${who}? What's already been recorded is kept.`)) return;
@@ -261,7 +263,7 @@ type Kind = "every" | "once";
 export function RuleForm({ choreId, people, initial, onSaved, onCancel }:
   { choreId: number; people: Person[]; initial?: Rule; onSaved: () => void; onCancel?: () => void }) {
   const today = new Date().toISOString().slice(0, 10);
-  const [person, setPerson] = useState<number | "">(initial?.person_id ?? people[0]?.id ?? "");
+  const [person, setPerson] = useState<number | "">(initial ? initial.person_id ?? ANYONE : people[0]?.id ?? "");
   const [kind, setKind] = useState<Kind>(initial?.on ? "once" : "every");
   const [every, setEvery] = useState(initial?.every_days ?? 2);
   const [anchor, setAnchor] = useState(initial?.anchor ?? today);
@@ -280,7 +282,7 @@ export function RuleForm({ choreId, people, initial, onSaved, onCancel }:
     if (person === "") return;
     setError(null);
     const rule: RuleInput = {
-      chore_id: choreId, person_id: person,
+      chore_id: choreId, person_id: person === ANYONE ? null : person,
       weekdays: null,
       every_days: kind === "every" ? every : null, anchor: kind === "every" ? anchor : null,
       on: kind === "once" ? on : null,
@@ -302,6 +304,7 @@ export function RuleForm({ choreId, people, initial, onSaved, onCancel }:
       <div className="grid2">
         <label>Who
           <select value={person} onChange={(e) => setPerson(Number(e.target.value))} required>
+            <option value={ANYONE}>Anyone</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
